@@ -1,0 +1,46 @@
+{
+  "experiment": "Paper 1 deterministic JEV allocation verification",
+  "source_file": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\final_test\\final_test_daily.csv",
+  "source_metadata_file": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\final_test\\final_test_metadata.json",
+  "test_period": "2024-2025",
+  "test_days": 731,
+  "cities": [
+    "abeokuta",
+    "abuja",
+    "benin_city",
+    "enugu",
+    "ibadan",
+    "ile_ife",
+    "jos",
+    "kaduna",
+    "kano",
+    "lagos",
+    "maiduguri",
+    "onitsha",
+    "osogbo",
+    "port_harcourt"
+  ],
+  "city_count": 14,
+  "daily_budget_units": 7,
+  "per_city_daily_cap": 2,
+  "fairness_floor_share": 0.5,
+  "fairness_floor_formula": "floor(fairness_share * daily_budget * elapsed_days / city_count)",
+  "decision_inputs": [
+    "Saved PPO allocation vector",
+    "Elapsed test-day index",
+    "Prior cumulative allocations"
+  ],
+  "not_used": [
+    "Test-period actual temperature",
+    "Test-period actual risk",
+    "Future observations",
+    "Daily forecast-risk vector"
+  ],
+  "reward_handling": "Original reward retained; reward was not recomputed after intervention.",
+  "source_outputs_modified": false,
+  "type_safe_api_called": false,
+  "forecast_models_retrained": false,
+  "ppo_retrained": false,
+  "fairness_floor_is_experimental": true,
+  "city_cap_is_experimental": true
+}

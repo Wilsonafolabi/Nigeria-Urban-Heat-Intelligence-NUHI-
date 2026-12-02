@@ -1,0 +1,22 @@
+{
+  "notebook": "16_final_statistical_robustness",
+  "source_period": "2024-2025 held-out test",
+  "test_dates": 731,
+  "policies": [
+    "PPO_fairness_aware",
+    "PPO_original",
+    "forecast_risk_heuristic",
+    "uniform"
+  ],
+  "bootstrap_replicates": 5000,
+  "block_lengths_days": [
+    7,
+    14,
+    30
+  ],
+  "seed": 42,
+  "models_retrained": false,
+  "policies_modified": false,
+  "test_used_for_tuning": false,
+  "interpretation": "Moving-block bootstrap provides a temporal-dependence sensitivity analysis. It does not eliminate all inferential limitations."
+}

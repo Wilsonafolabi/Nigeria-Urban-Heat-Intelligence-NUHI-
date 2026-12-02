@@ -1,0 +1,38 @@
+{
+  "notebook": "15_final_test_evaluation",
+  "test_period": "2024-2025",
+  "test_days": 731,
+  "test_rows": 10234,
+  "test_cities": [
+    "abeokuta",
+    "abuja",
+    "benin_city",
+    "enugu",
+    "ibadan",
+    "ile_ife",
+    "jos",
+    "kaduna",
+    "kano",
+    "lagos",
+    "maiduguri",
+    "onitsha",
+    "osogbo",
+    "port_harcourt"
+  ],
+  "primary_policy_selected_on_validation": "PPO_fairness_aware",
+  "comparator_policies": [
+    "PPO_original",
+    "forecast_risk_heuristic",
+    "uniform"
+  ],
+  "test_winner_by_mean_original_reward": "PPO_fairness_aware",
+  "daily_budget_units": 7,
+  "budget_is_simulation_assumption": true,
+  "risk_threshold_source": "2015-2021 training OOS forecasts only",
+  "observation_normalization_source": "2015-2021 training OOS forecasts only",
+  "reward": "sum(actual_risk * coverage) / sum(actual_risk)",
+  "models_retrained_on_test": false,
+  "test_used_for_policy_selection_or_tuning": false,
+  "paired_bootstrap_replicates": 5000,
+  "seed": 42
+}

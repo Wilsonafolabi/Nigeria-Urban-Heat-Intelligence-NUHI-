@@ -1,0 +1,3 @@
+target,cities,no_oni_better,full_oni_better,equal,mean_MAE_improvement_without_ONI,mean_RMSE_improvement_without_ONI
+max,14,11,3,0,0.004548345545758796,0.0035084689948811404
+mean,14,7,7,0,0.0009666539056161415,0.00018309854932173946

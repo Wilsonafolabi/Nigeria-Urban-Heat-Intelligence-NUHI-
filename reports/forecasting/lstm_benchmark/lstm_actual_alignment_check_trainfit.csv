@@ -1,0 +1,3 @@
+target,max_absolute_difference,mean_absolute_difference,differences_above_tolerance
+Mean temperature,2.9999999995311555e-06,4.109829982772884e-07,0
+Maximum temperature,0.0,0.0,0

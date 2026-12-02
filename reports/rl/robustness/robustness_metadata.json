@@ -1,0 +1,44 @@
+{
+  "training_data": "2015-2021 OOS forecasts only",
+  "validation_data": "2022-2023",
+  "test_data_loaded": false,
+  "seeds": [
+    7,
+    21,
+    42,
+    84,
+    123
+  ],
+  "timesteps_per_new_seed": 150000,
+  "seed42_checkpoint_reused": true,
+  "budget_transfer": [
+    5,
+    7,
+    10
+  ],
+  "reward_sensitivity": {
+    "margins_C": [
+      2,
+      3,
+      4
+    ],
+    "risk_spans_C": [
+      5,
+      6,
+      7
+    ],
+    "saturation_scales": [
+      1,
+      1.5,
+      2.5
+    ],
+    "posthoc_rescoring": true
+  },
+  "ppo_seed_mean_validation_reward": 0.04307579246469091,
+  "ppo_seed_std_validation_reward": 0.00800445930234739,
+  "heuristic_validation_reward": 0.056720788175633904,
+  "seeds_beating_heuristic": 0,
+  "reward_configs_ppo_beats_heuristic": 0,
+  "reward_config_count": 27,
+  "simulation_budget_is_assumption": true
+}

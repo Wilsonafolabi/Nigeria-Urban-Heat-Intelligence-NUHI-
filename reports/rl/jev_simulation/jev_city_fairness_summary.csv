@@ -1,0 +1,5 @@
+policy,cities_meeting_floor,total_cities,minimum_city_units,maximum_city_units
+PPO_fairness_aware,14,14,182,699
+PPO_original,14,14,182,714
+forecast_risk_heuristic,14,14,191,550
+uniform,14,14,365,366

@@ -1,0 +1,18 @@
+{
+  "notebook": "13_rl_policy_diagnostics",
+  "checkpoint": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\models\\ppo_heat_monitoring.zip",
+  "checkpoint_seed": 42,
+  "validation_period": "2022-2023",
+  "validation_days": 730,
+  "training_threshold_source": "2015-2021 OOS forecasts",
+  "observation_protocol": "Notebook 11 five interleaved features per city",
+  "reward": "sum(actual_risk * coverage) / sum(actual_risk)",
+  "budget_units_per_day": 7,
+  "budget_is_simulation_assumption": true,
+  "ppo_retrained": false,
+  "test_data_loaded": false,
+  "spearman_allocation_actual_risk": 0.3538461538461538,
+  "spearman_p_value": 0.2145398708812465,
+  "cities_receiving_zero_units": 1,
+  "high_risk_city_days_with_zero_allocation": 572
+}

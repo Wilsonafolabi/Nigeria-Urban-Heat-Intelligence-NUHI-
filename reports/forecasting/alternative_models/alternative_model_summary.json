@@ -1,0 +1,100 @@
+{
+  "experiment": "NUHI alternative forecasting models",
+  "training_period": "2010-2021",
+  "validation_period": "2022-2023",
+  "test_period_used": false,
+  "oni_features_used": false,
+  "targets": {
+    "mean": "target_temperature_2m_mean_next_day",
+    "max": "target_temperature_2m_max_next_day"
+  },
+  "models": [
+    "XGBoost",
+    "CatBoost",
+    "RandomForest",
+    "ExtraTrees"
+  ],
+  "input_feature_count": 98,
+  "results": [
+    {
+      "target": "mean",
+      "model": "XGBoost",
+      "observations": 10220,
+      "MAE": 0.5385481766337356,
+      "RMSE": 0.7087367651623739,
+      "R2": 0.9277062783785716,
+      "Bias": -0.023884215654406786,
+      "training_seconds": 8.967447757720947
+    },
+    {
+      "target": "mean",
+      "model": "CatBoost",
+      "observations": 10220,
+      "MAE": 0.5397325030561173,
+      "RMSE": 0.7081699141458446,
+      "R2": 0.9278218738540615,
+      "Bias": -0.015845134040302848,
+      "training_seconds": 15.608460664749146
+    },
+    {
+      "target": "mean",
+      "model": "RandomForest",
+      "observations": 10220,
+      "MAE": 0.5580015416613384,
+      "RMSE": 0.7312032834820431,
+      "R2": 0.9230503011957086,
+      "Bias": -0.03654475922707632,
+      "training_seconds": 69.72232437133789
+    },
+    {
+      "target": "mean",
+      "model": "ExtraTrees",
+      "observations": 10220,
+      "MAE": 0.5533881129578443,
+      "RMSE": 0.7243512309762153,
+      "R2": 0.9244857239162986,
+      "Bias": -0.034822449851516474,
+      "training_seconds": 27.465857982635498
+    },
+    {
+      "target": "max",
+      "model": "XGBoost",
+      "observations": 10220,
+      "MAE": 0.97704219366473,
+      "RMSE": 1.3075114964938055,
+      "R2": 0.8528019512074154,
+      "Bias": -0.03929364150284322,
+      "training_seconds": 8.457002401351929
+    },
+    {
+      "target": "max",
+      "model": "CatBoost",
+      "observations": 10220,
+      "MAE": 0.9732432993355675,
+      "RMSE": 1.302924978166071,
+      "R2": 0.8538328292353814,
+      "Bias": -0.017057733065156434,
+      "training_seconds": 15.618389129638672
+    },
+    {
+      "target": "max",
+      "model": "RandomForest",
+      "observations": 10220,
+      "MAE": 0.9997683966381199,
+      "RMSE": 1.329920235755529,
+      "R2": 0.8477132181277074,
+      "Bias": -0.06397009548422931,
+      "training_seconds": 70.07252979278564
+    },
+    {
+      "target": "max",
+      "model": "ExtraTrees",
+      "observations": 10220,
+      "MAE": 0.9974003016960207,
+      "RMSE": 1.3253986196047016,
+      "R2": 0.8487469820980867,
+      "Bias": -0.06859917645140273,
+      "training_seconds": 26.978455305099487
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "project": "Nigeria Urban Heat Intelligence",
+  "cities": [
+    "abeokuta",
+    "abuja",
+    "benin_city",
+    "enugu",
+    "ibadan",
+    "ile_ife",
+    "jos",
+    "kaduna",
+    "kano",
+    "lagos",
+    "maiduguri",
+    "onitsha",
+    "osogbo",
+    "port_harcourt"
+  ],
+  "budget_units_per_day": 7,
+  "budget_is_simulation_assumption": true,
+  "default_episode_days": 30,
+  "action": "14 continuous priorities; largest-remainder apportionment to exactly seven integer units",
+  "observation": [
+    "normalized predicted next-day mean",
+    "normalized predicted next-day maximum",
+    "normalized city-specific train-OOS P90 threshold",
+    "forecast risk",
+    "previous allocation/budget"
+  ],
+  "reward": "actual next-day risk-weighted coverage; coverage=1-exp(-allocation/1.5); actual outcomes are reward-only",
+  "risk_formula": "clip((temperature-(training city P90 - 3 C))/6 C,0,1)",
+  "threshold_fit": "training OOS 2015-2021 only",
+  "train_period": [
+    "2015-01-02",
+    "2021-12-31"
+  ],
+  "validation_period": [
+    "2022-01-01",
+    "2023-12-31"
+  ],
+  "test_data_loaded": false,
+  "seed": 42
+}

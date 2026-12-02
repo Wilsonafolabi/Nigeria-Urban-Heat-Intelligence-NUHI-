@@ -1,0 +1,13 @@
+{
+  "validation_winner": "PPO",
+  "ppo_mean_reward": 0.31701966386246105,
+  "heuristic_mean_reward": 0.2760333412292627,
+  "ppo_minus_heuristic": 0.04098632263319835,
+  "ppo_relative_improvement_vs_heuristic_pct": 14.848323195550739,
+  "training_timesteps": 150000,
+  "validation_days": 730,
+  "test_data_loaded": false,
+  "budget_units_per_day": 7,
+  "budget_is_simulation_assumption": true,
+  "seed": 42
+}

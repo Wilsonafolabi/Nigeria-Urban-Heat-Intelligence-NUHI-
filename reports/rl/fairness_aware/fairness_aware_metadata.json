@@ -1,0 +1,22 @@
+{
+  "notebook": "14_fairness_aware_ppo",
+  "baseline_checkpoint": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\models\\ppo_heat_monitoring.zip",
+  "fairness_aware_checkpoint": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\models\\ppo_heat_monitoring_fairness_aware.zip",
+  "seed": 42,
+  "training_timesteps": 150000,
+  "training_data": "2015-2021 OOS forecasts",
+  "validation_data": "2022-2023 chronological validation",
+  "validation_days": 730,
+  "test_data_loaded": false,
+  "baseline_ppo_retrained": false,
+  "fairness_aware_ppo_retrained": true,
+  "budget_units_per_day": 7,
+  "budget_is_simulation_assumption": true,
+  "observation_protocol": "Notebook 11 five interleaved features per city",
+  "original_reward": "sum(actual_risk * coverage) / sum(actual_risk)",
+  "fairness_definition": "forecast risk >= 0.5 and allocation == 0",
+  "forecast_high_risk_threshold": 0.5,
+  "fairness_penalty_coefficient": 0.1,
+  "fairness_penalty": "coefficient * fraction of forecast-high-risk cities receiving zero units",
+  "evaluation_reward": "Original risk-weighted coverage reward; penalty reported separately"
+}

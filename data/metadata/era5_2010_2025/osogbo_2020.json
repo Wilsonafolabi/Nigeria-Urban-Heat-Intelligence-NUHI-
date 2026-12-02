@@ -1,0 +1,41 @@
+{
+  "city": "Osogbo",
+  "year": 2020,
+  "model": "ERA5",
+  "timezone": "Africa/Lagos",
+  "requested_coordinates": {
+    "latitude": 7.7827,
+    "longitude": 4.5418
+  },
+  "returned_coordinates": {
+    "latitude": 7.75,
+    "longitude": 4.5,
+    "elevation": 300.0
+  },
+  "variables": [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "precipitation",
+    "pressure_msl",
+    "cloud_cover",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "shortwave_radiation"
+  ],
+  "units": {},
+  "records": 8784,
+  "missing_values": {
+    "temperature_2m": 0,
+    "relative_humidity_2m": 0,
+    "dew_point_2m": 0,
+    "precipitation": 0,
+    "pressure_msl": 0,
+    "cloud_cover": 0,
+    "wind_speed_10m": 0,
+    "wind_direction_10m": 0,
+    "shortwave_radiation": 0
+  },
+  "file": "data\\raw\\era5_2010_2025\\osogbo\\2020.csv",
+  "api_url": "https://archive-api.open-meteo.com/v1/archive?latitude=7.7827&longitude=4.5418&start_date=2020-01-01&end_date=2020-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cprecipitation%2Cpressure_msl%2Ccloud_cover%2Cwind_speed_10m%2Cwind_direction_10m%2Cshortwave_radiation&models=era5&timezone=Africa%2FLagos&temperature_unit=celsius&wind_speed_unit=ms&precipitation_unit=mm&cell_selection=nearest"
+}

@@ -1,0 +1,5 @@
+policy,days,mean_reward,std_reward,median_reward,mean_gini,mean_units
+Fairness-aware PPO,731,0.2921740466,0.21413886,0.28880757,0.66133895,7
+Original PPO,731,0.2832979397,0.20664567,0.28966134,0.66301404,7
+Forecast-risk heuristic,731,0.2658105902,0.1730291,0.32877222,0.5,7
+Uniform,731,0.192099393,0.14761999,0.20696668,0.5,7

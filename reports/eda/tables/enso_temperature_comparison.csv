@@ -1,0 +1,5 @@
+enso_category,observations,mean_temperature,mean_daily_maximum,median_daily_maximum
+El Niño threshold,21728,26.700208066319952,31.48333946980854,31.1
+La Niña threshold,22554,26.660108145428747,31.853187904584555,31.7
+Neutral threshold,35784,26.026994840403532,31.083456293315447,30.9
+ONI unavailable,1750,28.396616664,34.17537142857143,33.8

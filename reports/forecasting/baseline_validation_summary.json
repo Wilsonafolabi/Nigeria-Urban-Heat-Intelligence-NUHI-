@@ -1,0 +1,62 @@
+{
+  "evaluation": "validation_only",
+  "training_rows": 61348,
+  "validation_rows": 10220,
+  "training_target_start": "2010-01-02",
+  "training_target_end": "2021-12-31",
+  "validation_target_start": "2022-01-01",
+  "validation_target_end": "2023-12-31",
+  "test_data_used": false,
+  "climatology_fallback_counts": {
+    "mean": 0,
+    "max": 0
+  },
+  "metrics": [
+    {
+      "target": "mean",
+      "model": "persistence",
+      "observations": 10220,
+      "MAE": 0.648078519667319,
+      "RMSE": 0.8595807655761794,
+      "R2": 0.8936581928754165,
+      "Bias": -0.0008035713307240692
+    },
+    {
+      "target": "mean",
+      "model": "city_month_climatology",
+      "observations": 10220,
+      "MAE": 0.8856013904126538,
+      "RMSE": 1.133032237049104,
+      "R2": 0.8152369207463213,
+      "Bias": -0.21287656941644054
+    },
+    {
+      "target": "max",
+      "model": "persistence",
+      "observations": 10220,
+      "MAE": 1.2445499021526418,
+      "RMSE": 1.6931336525973752,
+      "R2": 0.7531725227339556,
+      "Bias": -0.0015166340508806265
+    },
+    {
+      "target": "max",
+      "model": "city_month_climatology",
+      "observations": 10220,
+      "MAE": 1.365647571268045,
+      "RMSE": 1.7462887913829324,
+      "R2": 0.7374311791535103,
+      "Bias": -0.3467707259849343
+    }
+  ],
+  "models": [
+    "persistence",
+    "city_month_climatology"
+  ],
+  "notes": [
+    "Climatology was fitted using training data only.",
+    "Climatology groups observations by city and target calendar month.",
+    "Persistence uses the observed forecast-origin daily temperature.",
+    "No test-set evaluation was performed."
+  ]
+}

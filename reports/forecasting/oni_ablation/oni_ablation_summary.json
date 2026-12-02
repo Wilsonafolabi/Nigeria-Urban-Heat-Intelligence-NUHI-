@@ -1,0 +1,111 @@
+{
+  "experiment": "ONI feature ablation",
+  "training_period": "2010-01-01 to 2021-12-31",
+  "internal_fit_period": "2010-01-01 to 2019-12-31",
+  "early_stopping_period": "2020-01-01 to 2021-12-31",
+  "validation_period": "2022-01-01 to 2023-12-31",
+  "test_set_accessed": false,
+  "oni_features_removed": [
+    "oni_initial_year",
+    "oni_c",
+    "oni_year",
+    "oni_age_days",
+    "oni_initial_missing",
+    "oni_missing"
+  ],
+  "parameters": {
+    "objective": "regression",
+    "metric": "l1",
+    "learning_rate": 0.03,
+    "num_leaves": 31,
+    "max_depth": -1,
+    "min_data_in_leaf": 30,
+    "feature_fraction": 0.9,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l1": 0.1,
+    "lambda_l2": 0.1,
+    "verbosity": -1,
+    "seed": 42,
+    "feature_fraction_seed": 42,
+    "bagging_seed": 42,
+    "num_threads": -1
+  },
+  "results": [
+    {
+      "target": "target_temperature_2m_mean_next_day",
+      "experiment": "full",
+      "features": 81,
+      "train_rows": 61348,
+      "validation_rows": 10220,
+      "best_iteration": 490,
+      "mae": 0.5385261454413011,
+      "rmse": 0.7095134046118144,
+      "r2": 0.9275477514850217,
+      "bias": -0.025841518046202515
+    },
+    {
+      "target": "target_temperature_2m_mean_next_day",
+      "experiment": "no_oni",
+      "features": 75,
+      "train_rows": 61348,
+      "validation_rows": 10220,
+      "best_iteration": 799,
+      "mae": 0.5349994923515521,
+      "rmse": 0.7050768641708397,
+      "r2": 0.9284509969073018,
+      "bias": -0.02141386730839797
+    },
+    {
+      "target": "target_temperature_2m_max_next_day",
+      "experiment": "full",
+      "features": 81,
+      "train_rows": 61348,
+      "validation_rows": 10220,
+      "best_iteration": 445,
+      "mae": 0.9748210104873565,
+      "rmse": 1.3055452406017223,
+      "r2": 0.853244335702854,
+      "bias": -0.028746916412614697
+    },
+    {
+      "target": "target_temperature_2m_max_next_day",
+      "experiment": "no_oni",
+      "features": 75,
+      "train_rows": 61348,
+      "validation_rows": 10220,
+      "best_iteration": 732,
+      "mae": 0.9739680992616226,
+      "rmse": 1.3057124511177731,
+      "r2": 0.8532067412005024,
+      "bias": -0.030693056408082637
+    }
+  ],
+  "comparisons": [
+    {
+      "target": "target_temperature_2m_mean_next_day",
+      "full_mae": 0.5385261454413011,
+      "no_oni_mae": 0.5349994923515521,
+      "mae_change_no_oni_minus_full": -0.0035266530897489767,
+      "mae_change_percent_vs_full": -0.6548712851924808,
+      "full_rmse": 0.7095134046118144,
+      "no_oni_rmse": 0.7050768641708397,
+      "rmse_change_no_oni_minus_full": -0.0044365404409747455,
+      "full_r2": 0.9275477514850217,
+      "no_oni_r2": 0.9284509969073018
+    },
+    {
+      "target": "target_temperature_2m_max_next_day",
+      "full_mae": 0.9748210104873565,
+      "no_oni_mae": 0.9739680992616226,
+      "mae_change_no_oni_minus_full": -0.0008529112257338323,
+      "mae_change_percent_vs_full": -0.08749413651921843,
+      "full_rmse": 1.3055452406017223,
+      "no_oni_rmse": 1.3057124511177731,
+      "rmse_change_no_oni_minus_full": 0.00016721051605084192,
+      "full_r2": 0.853244335702854,
+      "no_oni_r2": 0.8532067412005024
+    }
+  ],
+  "note": "Proxy-aligned ONI features are evaluated through ablation. The experiment uses the explicit parameters recorded here. For exact comparability with an earlier corrected run, match its original LightGBM parameters."
+}

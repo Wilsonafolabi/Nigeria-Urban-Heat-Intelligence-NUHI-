@@ -1,0 +1,12 @@
+target,model,split,MAE,RMSE,R2,bias
+mean_temperature,City-month climatology,validation,0.8856,1.133,0.8152,-0.2129
+max_temperature,Persistence,validation,1.2445,1.6931,0.7532,-0.0015
+max_temperature,City-month climatology,validation,1.3656,1.7463,0.7374,-0.3468
+mean_temperature,LightGBM with ONI,validation,0.536621,0.70656,0.92815,-0.028317
+mean_temperature,LightGBM without ONI,validation,0.535655,0.706103,0.928243,-0.019789
+max_temperature,LightGBM with ONI,validation,0.974814,1.306452,0.85304,-0.024398
+max_temperature,LightGBM without ONI,validation,0.970266,1.302198,0.853996,-0.022355
+mean_temperature,CatBoost controlled comparison,validation,0.538025,0.707221,0.928015,-0.015028
+max_temperature,CatBoost controlled comparison,validation,0.970365,1.301781,0.854089,-0.01125
+mean_temperature,XGBoost controlled comparison,validation,0.539589,0.709755,0.927498,-0.02428
+max_temperature,XGBoost controlled comparison,validation,0.976769,1.308261,0.852633,-0.035687

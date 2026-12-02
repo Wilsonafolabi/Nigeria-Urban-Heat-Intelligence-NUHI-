@@ -1,0 +1,5 @@
+split,policy,days,mean_reward,std_reward,mean_allocation_gini,mean_units
+train_oos,forecast_risk_heuristic,2556,0.27248588552662445,0.18721414280664514,0.5,7.0
+train_oos,uniform,2556,0.18397668595400868,0.15753179061633524,0.5,7.0
+validation,forecast_risk_heuristic,730,0.2760333412292627,0.18398294278467037,0.5,7.0
+validation,uniform,730,0.18873685410700997,0.15536270257049087,0.5,7.0

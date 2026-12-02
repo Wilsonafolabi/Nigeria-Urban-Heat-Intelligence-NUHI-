@@ -1,0 +1,5 @@
+policy,split,days,mean_reward,std_reward,mean_gini
+PPO,validation_2022_2023,730,0.3170196639,0.227918,0.683254
+Forecast-risk heuristic,validation_2022_2023,730,0.276033,0.183983,0.5
+Uniform,validation_2022_2023,730,0.188737,0.155363,0.5
+Fairness-aware PPO,validation_2022_2023,730,0.324797,0.234699,0.680319

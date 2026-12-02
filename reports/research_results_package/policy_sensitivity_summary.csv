@@ -1,0 +1,3 @@
+experiment,comparisons,ppo_wins,heuristic_wins,budgets
+Reward sensitivity,27,21,6,
+Budget transfer,,3,0,"5, 7, 10"

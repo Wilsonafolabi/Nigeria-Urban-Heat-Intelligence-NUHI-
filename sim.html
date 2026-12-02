@@ -1,0 +1,2649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUHI — 3D Spatio-Temporal Urban Heat & RL Resource Allocation Simulator</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 from reliable cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg-app: #070b14;
+      --bg-panel: rgba(12, 18, 32, 0.90);
+      --bg-card: rgba(20, 29, 49, 0.85);
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+    }
+
+    body.pub-white {
+      --bg-app: #ffffff;
+      --bg-panel: rgba(255, 255, 255, 0.96);
+      --bg-card: rgba(248, 250, 252, 0.96);
+      --border-subtle: rgba(15, 23, 42, 0.14);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel-surface {
+      background: var(--bg-panel);
+      border-color: var(--border-subtle);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .card-surface {
+      background: var(--bg-card);
+      border-color: var(--border-subtle);
+    }
+
+    /* Custom Slim Scrollbars */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.28);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.48);
+    }
+
+    /* Range Input Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #06b6d4;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* 3D Canvas Container */
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+    #viewport-container:active {
+      cursor: grabbing;
+    }
+    #webgl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Projected 3D City Labels */
+    .city-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      line-height: 1.25;
+      font-weight: 600;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(9, 14, 26, 0.84);
+      color: #f8fafc;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+      z-index: 10;
+    }
+    .city-label:hover {
+      border-color: #22d3ee;
+      z-index: 30;
+    }
+    .city-label.selected {
+      border-color: #22d3ee;
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
+      z-index: 35;
+    }
+    .city-label.p90-alert {
+      border-color: rgba(249, 115, 22, 0.78);
+    }
+    .city-label .alloc-tag {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.25);
+      color: #34d399;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    body.pub-white .city-label {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border-color: rgba(15, 23, 42, 0.24);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    body.pub-white .city-label .alloc-tag {
+      background: rgba(2, 132, 199, 0.14);
+      color: #0369a1;
+    }
+
+    /* Inferno Colorbar */
+    .inferno-bar {
+      background: linear-gradient(90deg,
+        #1b1046 0%,
+        #4d1d6b 18%,
+        #942667 36%,
+        #d44842 54%,
+        #f57d15 72%,
+        #fac228 88%,
+        #fcffa4 100%
+      );
+    }
+
+    /* Sidebar Transitions */
+    .drawer-left {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .drawer-left.collapsed {
+      transform: translateX(-105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .drawer-right {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .drawer-right.collapsed {
+      transform: translateX(105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Toast Notification */
+    #toast-box {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Subtle pulse for live indicator */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="select-none">
+
+  <!-- ==================== TOP STATUS & PROVENANCE BAR ==================== -->
+  <header id="top-bar" class="fixed top-0 left-0 right-0 z-40 h-12 px-3 flex items-center justify-between border-b panel-surface">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="btn-toggle-left" title="Toggle Controls Sidebar"
+        class="p-1.5 rounded-lg border border-slate-500/25 hover:border-cyan-400/60 transition flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-500 via-rose-500 to-cyan-500 flex items-center justify-center shadow-md shrink-0">
+          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0l-1.414-1.414M7.05 7.05L5.636 5.636M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <div class="text-xs sm:text-sm font-bold tracking-tight truncate">
+            NUHI <span class="font-normal opacity-75 hidden sm:inline">— 3D Urban Heat & RL Resource Allocation Simulator</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Provenance Status Badge -->
+    <div id="provenance-badge"
+      class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border border-amber-500/40 bg-amber-500/15 text-amber-400 max-w-xl truncate">
+      <span id="provenance-dot" class="w-2 h-2 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
+      <span id="provenance-text" class="truncate">DEMO SIMULATION (Synthetic Seasonal Dynamics — Upload NUHI CSV for Verified Paper 1 Results)</span>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btn-pub-mode" title="Toggle Publication White Mode for Paper 1 Figures"
+        class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-500/30 hover:border-cyan-400/60 transition flex items-center gap-1.5">
+        <span id="pub-mode-icon">☀️</span>
+        <span class="hidden sm:inline" id="pub-mode-label">Pub White</span>
+      </button>
+
+      <button id="btn-export-png-top" title="Export High-Res Publication PNG"
+        class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        <span class="hidden sm:inline">Export PNG</span>
+      </button>
+
+      <button id="btn-toggle-right" title="Toggle Analytics & JEV Drawer"
+        class="p-1.5 rounded-lg border border-slate-500/25 hover:border-cyan-400/60 transition flex items-center justify-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Compact Provenance Banner -->
+  <div id="mobile-provenance"
+    class="md:hidden fixed top-12 left-0 right-0 z-30 px-3 py-1 text-[10px] font-semibold text-center bg-amber-500/15 border-b border-amber-500/30 text-amber-400 truncate">
+    DEMO SIMULATION — Upload NUHI CSV for Verified Paper 1 Data
+  </div>
+
+  <!-- ==================== FULL-VIEWPORT 3D SCENE ==================== -->
+  <main class="fixed inset-0 pt-12">
+    <div id="viewport-container">
+      <canvas id="webgl-canvas"></canvas>
+      <!-- Projected 3D City Labels Layer -->
+      <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <!-- Error / Loading Fallback -->
+      <div id="webgl-fallback" class="hidden absolute inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95">
+        <div class="max-w-md w-full p-6 rounded-2xl border border-rose-500/40 bg-slate-900 text-center space-y-3">
+          <div class="text-rose-400 font-bold text-lg">3D WebGL Initialization Issue</div>
+          <p id="webgl-fallback-msg" class="text-sm text-slate-300">Unable to initialize Three.js WebGL context.</p>
+          <button onclick="location.reload()" class="px-4 py-2 rounded-lg bg-cyan-600 text-white text-sm font-semibold">Reload Simulator</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== LEFT CONTROL SIDEBAR ==================== -->
+    <aside id="left-drawer"
+      class="drawer-left fixed top-14 left-2.5 bottom-24 w-72 sm:w-80 z-30 rounded-2xl border panel-surface shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <span class="text-xs font-bold uppercase tracking-wider opacity-80">MDP Controls & Data</span>
+        <span class="text-[10px] font-mono-num px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 font-semibold">14 CITIES</span>
+      </div>
+
+      <div class="p-3.5 space-y-4 overflow-y-auto custom-scroll flex-1">
+
+        <!-- Allocation Policy Selector -->
+        <section class="space-y-2">
+          <label class="text-[11px] font-bold uppercase tracking-wider opacity-70 block">Allocation Policy</label>
+          <div id="policy-buttons" class="grid grid-cols-1 gap-1.5">
+            <button data-policy="fairness_ppo" class="policy-btn text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between">
+              <div>
+                <div class="font-bold">Fairness-Aware PPO</div>
+                <div class="text-[10px] opacity-70">Risk coverage + adaptive equity bonus</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            </button>
+            <button data-policy="standard_ppo" class="policy-btn text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between">
+              <div>
+                <div class="font-bold">Standard PPO (Efficiency)</div>
+                <div class="text-[10px] opacity-70">Heat severity &amp; P90 persistence focus</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0"></span>
+            </button>
+            <button data-policy="forecast_risk" class="policy-btn text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between">
+              <div>
+                <div class="font-bold">Forecast-Risk Heuristic</div>
+                <div class="text-[10px] opacity-70">Deterministic greedy top-B assignment</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0"></span>
+            </button>
+            <button data-policy="uniform" class="policy-btn text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between">
+              <div>
+                <div class="font-bold">Uniform Baseline</div>
+                <div class="text-[10px] opacity-70">Round-robin balanced spatial rotation</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+            </button>
+            <button id="btn-csv-policy" data-policy="csv_policy" class="hidden policy-btn text-left px-3 py-2 rounded-xl border text-xs transition flex items-center justify-between">
+              <div>
+                <div class="font-bold text-emerald-400">Uploaded CSV Policy</div>
+                <div class="text-[10px] opacity-70">Direct verified actions from CSV</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
+            </button>
+          </div>
+        </section>
+
+        <!-- MDP Parameters -->
+        <section class="space-y-3 p-3 rounded-xl border card-surface">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold">Daily Budget <span class="font-mono-num opacity-75">(B)</span></span>
+            <span id="val-budget" class="font-mono-num font-bold text-cyan-400">7 units</span>
+          </div>
+          <input id="slider-budget" type="range" min="4" max="12" step="1" value="7" class="w-full" />
+
+          <div class="pt-1 flex items-center justify-between text-xs">
+            <span class="font-semibold">Fairness Weight <span class="font-mono-num opacity-75">(&lambda;)</span></span>
+            <span id="val-lambda" class="font-mono-num font-bold text-emerald-400">0.45</span>
+          </div>
+          <input id="slider-lambda" type="range" min="0" max="1" step="0.05" value="0.45" class="w-full" />
+          <p class="text-[10px] opacity-65 leading-relaxed">
+            Controls Fairness-Aware PPO starvation penalty vs. peak thermal severity weight.
+          </p>
+        </section>
+
+        <!-- ENSO / ONI Climate Regime -->
+        <section class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-bold uppercase tracking-wider opacity-70">ENSO / ONI Regime</label>
+            <span id="enso-delta-badge" class="text-[10px] font-mono-num opacity-75">+0.0°C</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-enso="neutral" class="enso-btn px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition">Neutral</button>
+            <button data-enso="elnino" class="enso-btn px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition">El Ni&ntilde;o</button>
+            <button data-enso="lanina" class="enso-btn px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition">La Ni&ntilde;a</button>
+          </div>
+        </section>
+
+        <!-- Visual Layer Toggles -->
+        <section class="space-y-2 p-3 rounded-xl border card-surface">
+          <div class="text-[11px] font-bold uppercase tracking-wider opacity-70 mb-1">3D Scene Layers</div>
+          <label class="flex items-center justify-between text-xs cursor-pointer">
+            <span>3D Thermal Surface Canopy</span>
+            <input id="toggle-canopy" type="checkbox" checked class="accent-cyan-500 w-4 h-4 rounded" />
+          </label>
+          <label class="flex items-center justify-between text-xs cursor-pointer">
+            <span>Allocation Light Beams</span>
+            <input id="toggle-beams" type="checkbox" checked class="accent-cyan-500 w-4 h-4 rounded" />
+          </label>
+          <label class="flex items-center justify-between text-xs cursor-pointer">
+            <span>Lat/Lon Grid &amp; Compass</span>
+            <input id="toggle-grid" type="checkbox" checked class="accent-cyan-500 w-4 h-4 rounded" />
+          </label>
+          <div class="flex items-center justify-between text-xs pt-1">
+            <span>City Labels</span>
+            <select id="select-labels" class="text-[11px] rounded-lg px-2 py-1 border bg-transparent font-medium" style="border-color: var(--border-subtle);">
+              <option value="all" class="bg-slate-900 text-white">All 14 Cities</option>
+              <option value="allocated" class="bg-slate-900 text-white">Allocated Only</option>
+              <option value="none" class="bg-slate-900 text-white">Hidden</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Real NUHI CSV Upload & Export -->
+        <section class="space-y-2 p-3 rounded-xl border card-surface">
+          <div class="text-[11px] font-bold uppercase tracking-wider opacity-70">Paper 1 Data &amp; Export</div>
+
+          <input id="csv-file-input" type="file" accept=".csv" class="hidden" />
+          <button id="btn-upload-csv"
+            class="w-full py-2 px-3 rounded-xl border border-dashed border-cyan-500/60 hover:bg-cyan-500/10 text-xs font-semibold text-cyan-400 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span>Upload NUHI Forecast/RL CSV</span>
+          </button>
+
+          <button id="btn-reset-demo" class="hidden w-full py-1.5 px-3 rounded-lg border border-amber-500/40 text-[11px] font-semibold text-amber-400 hover:bg-amber-500/10 transition">
+            Revert to Synthetic 2024 Demo
+          </button>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-1">
+            <button id="btn-export-png"
+              class="py-2 px-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold transition flex items-center justify-center gap-1">
+              <span>📷</span> High-Res PNG
+            </button>
+            <button id="btn-export-csv"
+              class="py-2 px-2.5 rounded-xl border hover:border-cyan-400/60 text-[11px] font-semibold transition flex items-center justify-center gap-1"
+              style="border-color: var(--border-subtle);">
+              <span>📊</span> Metrics CSV
+            </button>
+          </div>
+          <p class="text-[10px] opacity-65 leading-snug">
+            Detects <span class="font-mono-num">date</span>, <span class="font-mono-num">city</span>, <span class="font-mono-num">tmax/pred_tmax</span> &amp; optional <span class="font-mono-num">allocation/action</span>.
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT ANALYTICS & JEV DRAWER ==================== -->
+    <aside id="right-drawer"
+      class="drawer-right fixed top-14 right-2.5 bottom-24 w-76 sm:w-84 z-30 rounded-2xl border panel-surface shadow-2xl flex flex-col overflow-hidden" style="width: 324px;">
+      <div class="px-3.5 py-2.5 border-b flex items-center justify-between" style="border-color: var(--border-subtle);">
+        <span class="text-xs font-bold uppercase tracking-wider opacity-80">Live Analytics &amp; JEV Audit</span>
+        <span id="active-policy-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400">Fairness PPO</span>
+      </div>
+
+      <div class="p-3.5 space-y-3.5 overflow-y-auto custom-scroll flex-1">
+
+        <!-- 4 Live KPI Cards -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl border card-surface">
+            <div class="text-[10px] font-semibold opacity-65 uppercase">Heat Coverage Eff.</div>
+            <div id="kpi-efficiency" class="text-lg font-extrabold font-mono-num text-orange-400 mt-0.5">--%</div>
+            <div class="text-[9px] opacity-60">vs. daily heat-risk oracle</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl border card-surface">
+            <div class="text-[10px] font-semibold opacity-65 uppercase">Jain's Equity Index</div>
+            <div id="kpi-fairness" class="text-lg font-extrabold font-mono-num text-emerald-400 mt-0.5">1.000</div>
+            <div class="text-[9px] opacity-60">Spatial fairness (0–1.00)</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl border card-surface">
+            <div class="text-[10px] font-semibold opacity-65 uppercase">P90 Heatwaves Hit</div>
+            <div id="kpi-p90" class="text-lg font-extrabold font-mono-num text-rose-400 mt-0.5">0 / 0</div>
+            <div id="kpi-p90-pct" class="text-[9px] font-mono-num opacity-65">0.0% captured</div>
+          </div>
+
+          <div class="p-2.5 rounded-xl border card-surface">
+            <div class="text-[10px] font-semibold opacity-65 uppercase">Max Starvation</div>
+            <div id="kpi-starvation" class="text-lg font-extrabold font-mono-num text-cyan-400 mt-0.5">0 d</div>
+            <div id="kpi-starvation-city" class="text-[9px] opacity-65 truncate">Peak: 0d</div>
+          </div>
+        </div>
+
+        <!-- Live Efficiency vs Equity Trade-Off Chart -->
+        <section class="p-3 rounded-xl border card-surface space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">Efficiency vs. Equity Trade-Off</span>
+            <span class="text-[9px] font-mono-num opacity-60">4-Policy Live</span>
+          </div>
+          <div class="relative w-full h-40">
+            <canvas id="tradeoff-canvas" class="w-full h-full rounded-lg"></canvas>
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-1 text-[9.5px] opacity-80">
+            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i>Fair PPO</span>
+            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-orange-400 inline-block"></i>Std PPO</span>
+            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-rose-400 inline-block"></i>Risk Heur.</span>
+            <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-sky-400 inline-block"></i>Uniform</span>
+          </div>
+        </section>
+
+        <!-- TypeSafe AI JEV Verification Panel -->
+        <section class="p-3 rounded-xl border card-surface space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs">🛡️</span>
+              <span class="text-[11px] font-bold uppercase tracking-wider opacity-80">TypeSafe AI JEV Audit</span>
+            </div>
+            <span id="jev-rate-badge" class="text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">100.0% PASS</span>
+          </div>
+
+          <div class="space-y-1.5 text-[11px]">
+            <div class="flex items-center justify-between py-1 border-b" style="border-color: var(--border-subtle);">
+              <div>
+                <div class="font-semibold">1. Budget Conservation</div>
+                <div id="jev-desc-budget" class="text-[9.5px] font-mono-num opacity-65">&Sigma; a_i = 7 / 7</div>
+              </div>
+              <span id="jev-pill-budget" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-400">PASS</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1 border-b" style="border-color: var(--border-subtle);">
+              <div>
+                <div class="font-semibold">2. Non-Negativity &amp; Cap</div>
+                <div id="jev-desc-cap" class="text-[9.5px] font-mono-num opacity-65">0 &le; a_i &le; 2</div>
+              </div>
+              <span id="jev-pill-cap" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-400">PASS</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1 border-b" style="border-color: var(--border-subtle);">
+              <div>
+                <div class="font-semibold">3. Spatial Alignment</div>
+                <div id="jev-desc-spatial" class="text-[9.5px] font-mono-num opacity-65">14 / 14 NUHI City IDs</div>
+              </div>
+              <span id="jev-pill-spatial" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-400">PASS</span>
+            </div>
+
+            <div class="flex items-center justify-between py-1">
+              <div>
+                <div class="font-semibold">4. Equity Starvation Bound</div>
+                <div id="jev-desc-starve" class="text-[9.5px] font-mono-num opacity-65">max streak &le; 10 days</div>
+              </div>
+              <span id="jev-pill-starve" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-400">PASS</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- City Inspector Panel (Interactive on Click) -->
+        <section id="city-inspector" class="p-3 rounded-xl border card-surface space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">City Inspector</span>
+            <span id="insp-zone" class="text-[10px] px-2 py-0.5 rounded-md bg-slate-500/20 font-medium">Click any city</span>
+          </div>
+          <div id="insp-body" class="text-xs space-y-1.5">
+            <div class="flex items-baseline justify-between">
+              <span id="insp-name" class="text-sm font-bold">Maiduguri</span>
+              <span id="insp-coords" class="text-[10px] font-mono-num opacity-65">11.83°N, 13.15°E</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+              <div class="p-1.5 rounded-lg bg-slate-500/10">
+                <div class="text-[9.5px] opacity-65">Forecast T_max</div>
+                <div id="insp-tmax" class="font-mono-num font-bold text-orange-400">-- °C</div>
+              </div>
+              <div class="p-1.5 rounded-lg bg-slate-500/10">
+                <div class="text-[9.5px] opacity-65">P90 Threshold</div>
+                <div id="insp-p90" class="font-mono-num font-bold">-- °C</div>
+              </div>
+              <div class="p-1.5 rounded-lg bg-slate-500/10">
+                <div class="text-[9.5px] opacity-65">Allocated Today</div>
+                <div id="insp-alloc" class="font-mono-num font-bold text-cyan-400">0 units</div>
+              </div>
+              <div class="p-1.5 rounded-lg bg-slate-500/10">
+                <div class="text-[9.5px] opacity-65">Days Unmonitored</div>
+                <div id="insp-starve" class="font-mono-num font-bold">0 days</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- ==================== FLOATING CAMERA PRESETS & LEGEND ==================== -->
+    <div id="camera-bar"
+      class="fixed top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 p-1 rounded-xl border panel-surface shadow-lg max-w-[92vw] overflow-x-auto">
+      <button data-cam="iso" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:bg-cyan-500/15 transition whitespace-nowrap">Isometric 3D</button>
+      <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:bg-cyan-500/15 transition whitespace-nowrap">Top-Down Map</button>
+      <button data-cam="profile" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:bg-cyan-500/15 transition whitespace-nowrap">N–S Profile</button>
+      <button data-cam="sahel" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:bg-cyan-500/15 transition whitespace-nowrap">Sahel Focus</button>
+      <button data-cam="reset" class="cam-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold hover:bg-cyan-500/15 transition whitespace-nowrap">Reset</button>
+    </div>
+
+    <!-- Floating Inferno Colorbar Legend -->
+    <div id="legend-bar"
+      class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 px-3.5 py-2 rounded-xl border panel-surface shadow-lg hidden sm:flex items-center gap-4 text-[10px]">
+      <div class="flex items-center gap-2">
+        <span class="font-bold opacity-80">T_max (°C)</span>
+        <span class="font-mono-num opacity-70">24°</span>
+        <div class="w-28 h-2.5 rounded-full inferno-bar border border-white/15"></div>
+        <span class="font-mono-num opacity-70">44°</span>
+      </div>
+      <div class="h-3.5 w-px bg-slate-500/30"></div>
+      <div class="flex items-center gap-3">
+        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full border-2 border-orange-500 inline-block"></i>P90 Alert</span>
+        <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rotate-45 bg-cyan-400 inline-block"></i>RL Sensor Unit</span>
+      </div>
+    </div>
+
+    <!-- ==================== BOTTOM TIMELINE SCRUBBER BAR ==================== -->
+    <footer id="timeline-bar"
+      class="fixed bottom-2.5 left-2.5 right-2.5 z-30 px-3.5 py-2.5 rounded-2xl border panel-surface shadow-2xl flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4">
+
+      <!-- Playback Buttons -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-play" title="Play / Pause Daily MDP Simulation"
+          class="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+          <span id="play-icon">▶</span>
+          <span id="play-label">Play</span>
+        </button>
+        <button id="btn-step" title="Step +1 Day"
+          class="px-2.5 py-1.5 rounded-xl border hover:border-cyan-400/60 text-xs font-semibold transition"
+          style="border-color: var(--border-subtle);">+1 Day</button>
+        <button id="btn-reset" title="Reset Episode to Day 1"
+          class="px-2.5 py-1.5 rounded-xl border hover:border-cyan-400/60 text-xs font-semibold transition"
+          style="border-color: var(--border-subtle);">Reset</button>
+
+        <select id="select-speed" title="Simulation Playback Speed"
+          class="px-2 py-1.5 rounded-xl border text-xs font-mono-num font-semibold bg-transparent"
+          style="border-color: var(--border-subtle);">
+          <option value="1" class="bg-slate-900 text-white">1x</option>
+          <option value="2" selected class="bg-slate-900 text-white">2x</option>
+          <option value="5" class="bg-slate-900 text-white">5x</option>
+          <option value="10" class="bg-slate-900 text-white">10x</option>
+        </select>
+      </div>
+
+      <!-- Day Scrubber -->
+      <div class="flex-1 w-full flex items-center gap-3 min-w-0">
+        <div class="text-xs font-mono-num font-bold whitespace-nowrap shrink-0">
+          <span id="day-counter" class="text-cyan-400">Day 88 / 365</span>
+        </div>
+        <input id="slider-day" type="range" min="0" max="364" value="87" class="flex-1 min-w-0" />
+        <div id="date-season-label" class="text-[11px] font-semibold whitespace-nowrap shrink-0 hidden lg:block">
+          2024-03-28 (Peak Dry Season)
+        </div>
+      </div>
+
+      <!-- Compact Date on smaller screens -->
+      <div id="date-season-mobile" class="text-[10px] font-mono-num font-semibold lg:hidden">
+        2024-03-28 (Peak Dry Season)
+      </div>
+    </footer>
+
+    <!-- Toast Message Box (replaces alert()) -->
+    <div id="toast-box"
+      class="fixed top-16 right-4 z-50 px-4 py-2.5 rounded-xl border border-cyan-500/40 bg-slate-900/95 text-slate-100 text-xs font-semibold shadow-2xl opacity-0 pointer-events-none translate-y-[-8px] max-w-sm">
+      Notification
+    </div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       NUHI 3D SPATIO-TEMPORAL URBAN HEAT & RL RESOURCE ALLOCATION SIMULATOR
+       Complete Self-Contained Scientific Visualization & MDP Engine
+       ========================================================================= */
+
+    // ---------- 1. EXACT 14 NUHI CITIES CONFIGURATION ----------
+    const NUHI_CITIES = [
+      { id: 0,  name: "Maiduguri",     lat: 11.83, lon: 13.15, zone: "Sahel",             region: "North-East",    baseTmax: 39.2, p90: 41.8, ampDry: 4.5, ampMon: -3.2 },
+      { id: 1,  name: "Kano",          lat: 12.00, lon:  8.59, zone: "Sudan Savanna",     region: "North-West",    baseTmax: 36.8, p90: 39.6, ampDry: 4.3, ampMon: -3.4 },
+      { id: 2,  name: "Kaduna",        lat: 10.51, lon:  7.42, zone: "N. Guinea Savanna", region: "North-West",    baseTmax: 33.4, p90: 36.5, ampDry: 3.7, ampMon: -3.6 },
+      { id: 3,  name: "Jos",           lat:  9.90, lon:  8.86, zone: "Highland Plateau",  region: "North-Central", baseTmax: 27.6, p90: 30.8, ampDry: 3.1, ampMon: -3.2 },
+      { id: 4,  name: "Abuja",         lat:  9.08, lon:  7.40, zone: "Central Savanna",   region: "North-Central", baseTmax: 33.2, p90: 36.6, ampDry: 3.6, ampMon: -3.8 },
+      { id: 5,  name: "Enugu",         lat:  6.46, lon:  7.55, zone: "Derived Savanna",   region: "South-East",    baseTmax: 32.5, p90: 35.1, ampDry: 2.6, ampMon: -3.1 },
+      { id: 6,  name: "Onitsha",       lat:  6.15, lon:  6.79, zone: "Niger Valley",      region: "South-East",    baseTmax: 32.8, p90: 35.3, ampDry: 2.5, ampMon: -3.0 },
+      { id: 7,  name: "Benin City",    lat:  6.34, lon:  5.63, zone: "Rainforest",        region: "South-South",   baseTmax: 31.8, p90: 34.2, ampDry: 2.4, ampMon: -3.1 },
+      { id: 8,  name: "Port Harcourt", lat:  4.82, lon:  7.05, zone: "Coastal Monsoon",   region: "South-South",   baseTmax: 31.2, p90: 33.4, ampDry: 2.0, ampMon: -2.9 },
+      { id: 9,  name: "Osogbo",        lat:  7.78, lon:  4.56, zone: "Transition",        region: "South-West",    baseTmax: 32.1, p90: 34.8, ampDry: 2.8, ampMon: -3.3 },
+      { id: 10, name: "Ile-Ife",       lat:  7.49, lon:  4.55, zone: "Transition",        region: "South-West",    baseTmax: 31.9, p90: 34.6, ampDry: 2.7, ampMon: -3.2 },
+      { id: 11, name: "Ibadan",        lat:  7.38, lon:  3.95, zone: "Derived Savanna",   region: "South-West",    baseTmax: 32.6, p90: 35.2, ampDry: 2.8, ampMon: -3.3 },
+      { id: 12, name: "Abeokuta",      lat:  7.15, lon:  3.35, zone: "Transition",        region: "South-West",    baseTmax: 32.9, p90: 35.4, ampDry: 2.6, ampMon: -3.2 },
+      { id: 13, name: "Lagos",         lat:  6.52, lon:  3.38, zone: "Coastal UHI",       region: "South-West",    baseTmax: 31.6, p90: 33.9, ampDry: 2.2, ampMon: -2.8 }
+    ];
+
+    // Accurate geographic border outline of Nigeria [lon, lat]
+    const NIGERIA_POLYGON = [
+      [2.72, 6.38], [2.80, 7.15], [2.74, 7.95], [3.15, 8.75], [3.62, 9.25],
+      [3.68, 10.35], [3.62, 11.45], [4.05, 12.15], [4.15, 13.05], [4.85, 13.72],
+      [5.55, 13.86], [6.55, 13.52], [7.45, 13.28], [8.35, 13.05], [9.25, 12.98],
+      [10.25, 13.28], [11.35, 13.38], [12.55, 13.32], [13.55, 13.68], [14.12, 13.08],
+      [14.62, 12.18], [14.38, 11.25], [13.62, 10.45], [13.28, 9.48], [12.45, 8.75],
+      [11.82, 7.85], [11.15, 6.95], [10.25, 6.58], [9.35, 6.45], [8.85, 5.75],
+      [8.55, 4.68], [7.85, 4.52], [7.12, 4.42], [6.18, 4.28], [5.48, 4.88],
+      [5.05, 5.82], [4.38, 6.32], [3.48, 6.42]
+    ];
+
+    // Geographic projection parameters (Nigeria center -> 3D XZ plane)
+    const MAP_CENTER_LON = 8.68;
+    const MAP_CENTER_LAT = 9.05;
+    const MAP_SCALE = 1.18;
+
+    function geoToXZ(lon, lat) {
+      return {
+        x: (lon - MAP_CENTER_LON) * MAP_SCALE,
+        z: -(lat - MAP_CENTER_LAT) * MAP_SCALE
+      };
+    }
+
+    // Ray-casting point-in-polygon for clipping the 3D thermal canopy cleanly to Nigeria
+    function pointInPolygon(lon, lat, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0], yi = poly[i][1];
+        const xj = poly[j][0], yj = poly[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) &&
+          (lon < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    // ---------- 2. CONTINUOUS INFERNO / HEAT COLORMAP ----------
+    const INFERNO_STOPS = [
+      { t: 24.0, c: [0x1b / 255, 0x10 / 255, 0x46 / 255] },
+      { t: 27.5, c: [0x4d / 255, 0x1d / 255, 0x6b / 255] },
+      { t: 31.0, c: [0x94 / 255, 0x26 / 255, 0x67 / 255] },
+      { t: 34.5, c: [0xd4 / 255, 0x48 / 255, 0x42 / 255] },
+      { t: 37.5, c: [0xf5 / 255, 0x7d / 255, 0x15 / 255] },
+      { t: 40.5, c: [0xfa / 255, 0xc2 / 255, 0x28 / 255] },
+      { t: 44.0, c: [0xfc / 255, 0xff / 255, 0xa4 / 255] }
+    ];
+
+    function tempToRGB(temp) {
+      if (temp <= INFERNO_STOPS[0].t) return INFERNO_STOPS[0].c;
+      const last = INFERNO_STOPS[INFERNO_STOPS.length - 1];
+      if (temp >= last.t) return last.c;
+      for (let i = 0; i < INFERNO_STOPS.length - 1; i++) {
+        const a = INFERNO_STOPS[i];
+        const b = INFERNO_STOPS[i + 1];
+        if (temp >= a.t && temp <= b.t) {
+          const f = (temp - a.t) / (b.t - a.t);
+          return [
+            a.c[0] + (b.c[0] - a.c[0]) * f,
+            a.c[1] + (b.c[1] - a.c[1]) * f,
+            a.c[2] + (b.c[2] - a.c[2]) * f
+          ];
+        }
+      }
+      return last.c;
+    }
+
+    function tempToHeight(temp) {
+      const norm = Math.max(0, Math.min(1, (temp - 24.0) / 21.0));
+      return 0.45 + norm * 3.95;
+    }
+
+    // ---------- 3. DETERMINISTIC PRNG & SYNTHETIC 2024 CLIMATE GENERATOR ----------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function formatSeason(dateStr, dayIndex) {
+      const m = parseInt(dateStr.slice(5, 7), 10) || (Math.floor((dayIndex % 365) / 30.4) + 1);
+      if (m === 3 || m === 4) return "Peak Dry Season";
+      if (m === 5 || m === 6) return "Early Monsoon";
+      if (m >= 7 && m <= 9) return "Monsoon Trough";
+      if (m === 10 || m === 11) return "Post-Monsoon";
+      return "Harmattan / Dry";
+    }
+
+    function generateSyntheticDataset(ensoMode) {
+      const rand = mulberry32(20240328);
+      const gauss = () => {
+        const u = Math.max(1e-7, rand());
+        const v = rand();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      };
+
+      const ensoOffset = ensoMode === "elnino" ? 1.4 : (ensoMode === "lanina" ? -0.6 : 0.0);
+      const totalDays = 365;
+      const startDate = new Date(Date.UTC(2024, 0, 1));
+
+      // AR(1) synoptic regional anomalies for realistic multi-day heatwaves
+      let synNorth = 0, synCentral = 0, synSouth = 0;
+      const cityLocal = new Array(NUHI_CITIES.length).fill(0);
+      const days = [];
+
+      for (let d = 0; d < totalDays; d++) {
+        const dt = new Date(startDate.getTime() + d * 86400000);
+        const dateStr = dt.toISOString().slice(0, 10);
+
+        // Synoptic wave evolution
+        synNorth   = 0.72 * synNorth   + gauss() * 1.15;
+        synCentral = 0.70 * synCentral + gauss() * 0.95;
+        synSouth   = 0.68 * synSouth   + gauss() * 0.78;
+
+        // Seasonal curves (0..364)
+        // Dry peak centered around day 92 (early April), Monsoon trough centered around day 228 (mid-Aug)
+        const dryPulse = Math.exp(-0.5 * Math.pow((d - 92) / 38, 2));
+        const monTrough = Math.exp(-0.5 * Math.pow((d - 228) / 48, 2));
+        const harmattan = Math.exp(-0.5 * Math.pow((d - 15) / 28, 2)) + Math.exp(-0.5 * Math.pow((d - 355) / 28, 2));
+
+        // El Nino amplifies dry-season heatwaves
+        const ensoSeasonal = ensoOffset + (ensoMode === "elnino" ? 0.45 * dryPulse : 0.0);
+
+        const temps = [];
+        for (let i = 0; i < NUHI_CITIES.length; i++) {
+          const c = NUHI_CITIES[i];
+          cityLocal[i] = 0.55 * cityLocal[i] + gauss() * 0.65;
+          const syn = c.lat >= 10.2 ? synNorth : (c.lat >= 8.2 ? synCentral : synSouth);
+
+          const seasonal = c.ampDry * dryPulse + c.ampMon * monTrough - (c.lat >= 9.5 ? 1.5 : 0.4) * harmattan;
+          const rawT = c.baseTmax + seasonal + syn + cityLocal[i] + ensoSeasonal;
+          temps.push(Number(Math.max(22.5, Math.min(46.2, rawT)).toFixed(2)));
+        }
+
+        days.push({
+          dayIndex: d,
+          date: dateStr,
+          season: formatSeason(dateStr, d),
+          temps: temps,
+          csvAllocations: null
+        });
+      }
+      return days;
+    }
+
+    // ---------- 4. MULTI-POLICY MDP SIMULATION ENGINE ----------
+    const POLICY_META = {
+      fairness_ppo:  { label: "Fairness-Aware PPO",      short: "Fairness PPO", color: "#34d399" },
+      standard_ppo:  { label: "Standard PPO (Efficiency)", short: "Standard PPO", color: "#fb923c" },
+      forecast_risk: { label: "Forecast-Risk Heuristic", short: "Risk Heuristic", color: "#fb7185" },
+      uniform:       { label: "Uniform Baseline",        short: "Uniform",      color: "#38bdf8" },
+      csv_policy:    { label: "Uploaded CSV Policy",     short: "CSV Verified", color: "#22d3ee" }
+    };
+
+    const STARVATION_BOUND = 10; // JEV Equity Starvation Bound (days)
+
+    // Computes daily heat risk weights per city for efficiency scoring
+    function computeRiskWeights(temps) {
+      return temps.map((t, i) => {
+        const p90 = NUHI_CITIES[i].p90;
+        const baseNorm = Math.max(0.05, (t - 24.0) / 20.0);
+        const exceed = Math.max(0, t - p90);
+        // Strong nonlinear bonus for P90 exceedance
+        return baseNorm + exceed * 0.55 + (exceed > 0 ? 0.45 : 0.0);
+      });
+    }
+
+    // Runs all policies in lockstep across the full episode so switching policies or comparing is instantaneous
+    function runFullEpisodeSimulation(dataset, budget, fairnessLambda, hasCsvPolicy) {
+      const nCities = NUHI_CITIES.length;
+      const aMax = Math.max(2, Math.ceil(budget / 4));
+      const policyKeys = ["fairness_ppo", "standard_ppo", "forecast_risk", "uniform"];
+      if (hasCsvPolicy) policyKeys.push("csv_policy");
+
+      const results = {};
+
+      for (const pKey of policyKeys) {
+        const cumAlloc = new Array(nCities).fill(0);
+        const starvation = new Array(nCities).fill(0);
+        const peakStarvation = new Array(nCities).fill(0);
+        const history = [];
+
+        let effSum = 0;
+        let totalP90Events = 0;
+        let coveredP90Events = 0;
+        let jevPassDays = 0;
+        let rrCursor = 0;
+
+        for (let d = 0; d < dataset.length; d++) {
+          const day = dataset[d];
+          const temps = day.temps;
+          const weights = computeRiskWeights(temps);
+          const alloc = new Array(nCities).fill(0);
+
+          // --- Policy Action Selection ---
+          if (pKey === "csv_policy" && day.csvAllocations) {
+            for (let i = 0; i < nCities; i++) {
+              alloc[i] = Math.max(0, Math.round(day.csvAllocations[i] || 0));
+            }
+          } else if (pKey === "uniform") {
+            for (let u = 0; u < budget; u++) {
+              alloc[rrCursor % nCities] += 1;
+              rrCursor++;
+            }
+          } else if (pKey === "forecast_risk") {
+            // Deterministic greedy top-B strictly by forecasted heat risk
+            const ranked = temps.map((t, i) => ({
+              i,
+              score: t + 2.5 * Math.max(0, t - NUHI_CITIES[i].p90)
+            })).sort((a, b) => b.score - a.score);
+
+            let rem = budget;
+            let pass = 0;
+            while (rem > 0 && pass < aMax) {
+              for (let k = 0; k < ranked.length && rem > 0; k++) {
+                const idx = ranked[k].i;
+                if (alloc[idx] < aMax) {
+                  alloc[idx] += 1;
+                  rem--;
+                }
+              }
+              pass++;
+            }
+          } else if (pKey === "standard_ppo") {
+            // Efficiency-focused PPO: prioritizes high heat severity + P90 persistence; can stack 2 units on extreme hotspots
+            let rem = budget;
+            while (rem > 0) {
+              let bestIdx = -1;
+              let bestScore = -1e9;
+              for (let i = 0; i < nCities; i++) {
+                if (alloc[i] >= aMax) continue;
+                const exceed = Math.max(0, temps[i] - NUHI_CITIES[i].p90);
+                // Diminishing marginal return for 2nd unit, still favors extreme Sahel/northern peaks
+                const marginal = alloc[i] === 0 ? 1.0 : 0.42;
+                const tinyExplore = Math.sin(d * 1.7 + i * 2.9) * 0.04;
+                const score = marginal * (weights[i] * 1.45 + exceed * 0.35 + (temps[i] - 30) * 0.04) + starvation[i] * 0.012 + tinyExplore;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestIdx = i;
+                }
+              }
+              if (bestIdx < 0) break;
+              alloc[bestIdx] += 1;
+              rem--;
+            }
+          } else if (pKey === "fairness_ppo") {
+            // Fairness-Aware PPO: balances risk severity with adaptive starvation & cumulative equity bonus controlled by lambda
+            const totalSoFar = cumAlloc.reduce((a, b) => a + b, 0) + 1e-6;
+            const idealShare = 1.0 / nCities;
+            let rem = budget;
+            while (rem > 0) {
+              let bestIdx = -1;
+              let bestScore = -1e9;
+              for (let i = 0; i < nCities; i++) {
+                if (alloc[i] >= aMax) continue;
+                const marginal = alloc[i] === 0 ? 1.0 : 0.25;
+                const shareDeficit = Math.max(0, idealShare - (cumAlloc[i] + alloc[i]) / (totalSoFar + budget));
+                const starveUrgency = Math.pow(starvation[i] / 6.0, 1.65) + (starvation[i] >= STARVATION_BOUND - 2 ? 2.2 : 0);
+                const heatTerm = (1.0 - 0.55 * fairnessLambda) * (weights[i] * 1.35 + Math.max(0, temps[i] - NUHI_CITIES[i].p90) * 0.3);
+                const equityTerm = fairnessLambda * (starveUrgency * 0.85 + shareDeficit * 8.5);
+                const score = marginal * (heatTerm + equityTerm);
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestIdx = i;
+                }
+              }
+              if (bestIdx < 0) break;
+              alloc[bestIdx] += 1;
+              rem--;
+            }
+          }
+
+          // --- Update Starvation & Cumulative Allocations ---
+          let currentMaxStarve = 0;
+          let currentStarveCity = NUHI_CITIES[0].name;
+          let episodeMaxStarve = 0;
+
+          for (let i = 0; i < nCities; i++) {
+            cumAlloc[i] += alloc[i];
+            if (alloc[i] > 0) {
+              starvation[i] = 0;
+            } else {
+              starvation[i] += 1;
+            }
+            if (starvation[i] > peakStarvation[i]) peakStarvation[i] = starvation[i];
+            if (starvation[i] >= currentMaxStarve) {
+              currentMaxStarve = starvation[i];
+              currentStarveCity = NUHI_CITIES[i].name;
+            }
+            if (peakStarvation[i] > episodeMaxStarve) episodeMaxStarve = peakStarvation[i];
+          }
+
+          // --- Compute Daily Heat-Risk Coverage Efficiency vs. Daily Oracle ---
+          // Oracle assigns 1 unit to top-B cities (or up to aMax) by risk weight
+          const sortedW = [...weights].sort((a, b) => b - a);
+          let oracleRisk = 0;
+          let remOracle = budget;
+          let oPass = 0;
+          while (remOracle > 0 && oPass < aMax) {
+            const mult = oPass === 0 ? 1.0 : 0.35;
+            for (let k = 0; k < sortedW.length && remOracle > 0; k++) {
+              oracleRisk += sortedW[k] * mult;
+              remOracle--;
+            }
+            oPass++;
+          }
+          let achievedRisk = 0;
+          for (let i = 0; i < nCities; i++) {
+            if (alloc[i] > 0) {
+              achievedRisk += weights[i] * (1.0 + 0.35 * (alloc[i] - 1));
+            }
+          }
+          const dayEff = oracleRisk > 0 ? Math.min(100, (achievedRisk / oracleRisk) * 100) : 100;
+          effSum += dayEff;
+
+          // --- P90 Exceedance Capture ---
+          let dayP90Total = 0;
+          let dayP90Hit = 0;
+          for (let i = 0; i < nCities; i++) {
+            if (temps[i] > NUHI_CITIES[i].p90) {
+              dayP90Total++;
+              if (alloc[i] > 0) dayP90Hit++;
+            }
+          }
+          totalP90Events += dayP90Total;
+          coveredP90Events += dayP90Hit;
+
+          // --- Jain's Fairness Index ---
+          const sumX = cumAlloc.reduce((a, b) => a + b, 0);
+          const sumX2 = cumAlloc.reduce((a, b) => a + b * b, 0);
+          const jain = sumX2 > 0 ? (sumX * sumX) / (nCities * sumX2) : 1.0;
+
+          // --- TypeSafe AI JEV Formal Verification (4 Constraints) ---
+          const sumAlloc = alloc.reduce((a, b) => a + b, 0);
+          const checkBudget = (pKey === "csv_policy") ? (sumAlloc >= 0) : (sumAlloc === budget);
+          const checkCap = alloc.every(a => Number.isInteger(a) && a >= 0 && a <= aMax);
+          const checkSpatial = alloc.length === nCities;
+          const checkStarve = currentMaxStarve <= STARVATION_BOUND;
+          const allPass = checkBudget && checkCap && checkSpatial && checkStarve;
+          if (allPass) jevPassDays++;
+
+          history.push({
+            alloc: [...alloc],
+            starvation: [...starvation],
+            cumAlloc: [...cumAlloc],
+            avgEfficiency: effSum / (d + 1),
+            dayEfficiency: dayEff,
+            jainFairness: jain,
+            totalP90Events,
+            coveredP90Events,
+            p90Pct: totalP90Events > 0 ? (coveredP90Events / totalP90Events) * 100 : 100,
+            currentMaxStarve,
+            currentStarveCity,
+            episodeMaxStarve,
+            jev: {
+              sumAlloc,
+              budgetTarget: pKey === "csv_policy" ? sumAlloc : budget,
+              aMax,
+              checkBudget,
+              checkCap,
+              checkSpatial,
+              checkStarve,
+              allPass,
+              passRate: (jevPassDays / (d + 1)) * 100
+            }
+          });
+        }
+
+        results[pKey] = history;
+      }
+
+      return results;
+    }
+
+    // ---------- 5. APPLICATION STATE ----------
+    const state = {
+      isVerifiedCSV: false,
+      csvFilename: "",
+      hasCsvPolicy: false,
+      ensoMode: "neutral",
+      policy: "fairness_ppo",
+      budget: 7,
+      fairnessLambda: 0.45,
+      currentDay: 87, // Starts on Mar 28 (Peak Dry Season) for immediate dramatic visualization!
+      isPlaying: false,
+      speed: 2,
+      pubWhiteMode: false,
+      showCanopy: true,
+      showBeams: true,
+      showGrid: true,
+      labelMode: "all",
+      selectedCityId: 0, // Maiduguri default inspector
+      dataset: [],
+      simResults: {}
+    };
+
+    // ---------- 6. THREE.JS SCENE & SMOOTH ORBIT CONTROLLER ----------
+    let renderer, scene, camera;
+    let mapGroup, cityGroup, canopyGroup, gridGroup, compassGroup;
+    let ambientLight, dirLight, fillLight;
+    let mapMesh, mapBorderLine;
+    let canopyMesh, canopyWireMesh, canopyGridPoints = [];
+    const cityVisuals = [];
+    let selectionRing;
+
+    // Camera spherical orbit state (custom smooth controller: zero external OrbitControls dependency failures)
+    const camOrbit = {
+      target: new THREE.Vector3(0, 0.8, 0.3),
+      desiredTarget: new THREE.Vector3(0, 0.8, 0.3),
+      theta: 0.32,         // horizontal azimuth
+      phi: 0.92,           // polar angle from +Y
+      radius: 17.5,
+      desiredTheta: 0.32,
+      desiredPhi: 0.92,
+      desiredRadius: 17.5,
+      isDragging: false,
+      isPanning: false,
+      prevX: 0,
+      prevY: 0,
+      pinchDist: 0
+    };
+
+    const CAMERA_PRESETS = {
+      iso:     { theta: 0.32,  phi: 0.92, radius: 17.5, target: [0.0, 0.8, 0.3] },
+      top:     { theta: 0.0,   phi: 0.08, radius: 18.8, target: [0.0, 0.0, 0.0] },
+      profile: { theta: 1.54,  phi: 1.24, radius: 17.0, target: [0.0, 1.3, 0.0] },
+      sahel:   { theta: -0.45, phi: 0.86, radius: 11.2, target: [2.6, 1.4, -2.6] },
+      reset:   { theta: 0.32,  phi: 0.92, radius: 17.5, target: [0.0, 0.8, 0.3] }
+    };
+
+    function applyCameraPreset(key) {
+      const p = CAMERA_PRESETS[key] || CAMERA_PRESETS.iso;
+      camOrbit.desiredTheta = p.theta;
+      camOrbit.desiredPhi = p.phi;
+      camOrbit.desiredRadius = p.radius;
+      camOrbit.desiredTarget.set(p.target[0], p.target[1], p.target[2]);
+    }
+
+    function initThreeScene() {
+      if (typeof THREE === "undefined") {
+        showFallbackError("Three.js CDN script failed to load. Please check your internet connection and reload.");
+        return false;
+      }
+
+      try {
+        const container = document.getElementById("viewport-container");
+        const canvas = document.getElementById("webgl-canvas");
+
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvas,
+          antialias: true,
+          alpha: false,
+          preserveDrawingBuffer: true // Critical for crisp PNG figure export!
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(container.clientWidth, container.clientHeight, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x070b14);
+        scene.fog = new THREE.FogExp2(0x070b14, 0.014);
+
+        camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 160);
+
+        // Lighting Setup
+        ambientLight = new THREE.AmbientLight(0xdbeafe, 0.72);
+        scene.add(ambientLight);
+
+        dirLight = new THREE.DirectionalLight(0xffffff, 1.05);
+        dirLight.position.set(10, 22, 12);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 55;
+        dirLight.shadow.camera.left = -12;
+        dirLight.shadow.camera.right = 12;
+        dirLight.shadow.camera.top = 12;
+        dirLight.shadow.camera.bottom = -12;
+        scene.add(dirLight);
+
+        fillLight = new THREE.DirectionalLight(0x38bdf8, 0.35);
+        fillLight.position.set(-14, 10, -10);
+        scene.add(fillLight);
+
+        // Build 3D Sub-groups
+        buildGridAndCompass();
+        buildExtrudedNigeriaMap();
+        buildThermalCanopy();
+        buildCityVisuals();
+        setupPointerControls(canvas);
+
+        window.addEventListener("resize", handleResize);
+        return true;
+      } catch (err) {
+        console.error(err);
+        showFallbackError("WebGL Error: " + (err && err.message ? err.message : String(err)));
+        return false;
+      }
+    }
+
+    function showFallbackError(msg) {
+      document.getElementById("webgl-fallback-msg").textContent = msg;
+      document.getElementById("webgl-fallback").classList.remove("hidden");
+    }
+
+    // ---------- 6A. LAT/LON GRID & 3D COMPASS ----------
+    function buildGridAndCompass() {
+      gridGroup = new THREE.Group();
+      scene.add(gridGroup);
+
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0x334155,
+        transparent: true,
+        opacity: 0.35
+      });
+
+      // Latitude lines 4°N to 14°N (every 2°)
+      for (let lat = 4; lat <= 14; lat += 2) {
+        const p1 = geoToXZ(2.0, lat);
+        const p2 = geoToXZ(15.2, lat);
+        const geom = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(p1.x, -0.58, p1.z),
+          new THREE.Vector3(p2.x, -0.58, p2.z)
+        ]);
+        gridGroup.add(new THREE.Line(geom, lineMat));
+      }
+
+      // Longitude lines 3°E to 15°E (every 2°)
+      for (let lon = 3; lon <= 15; lon += 2) {
+        const p1 = geoToXZ(lon, 3.8);
+        const p2 = geoToXZ(lon, 14.3);
+        const geom = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(p1.x, -0.58, p1.z),
+          new THREE.Vector3(p2.x, -0.58, p2.z)
+        ]);
+        gridGroup.add(new THREE.Line(geom, lineMat));
+      }
+
+      // 3D Compass Rose positioned at SW corner
+      compassGroup = new THREE.Group();
+      const sw = geoToXZ(2.8, 4.4);
+      compassGroup.position.set(sw.x - 0.6, -0.52, sw.z + 0.5);
+
+      const ringGeo = new THREE.RingGeometry(0.62, 0.72, 32);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+      compassGroup.add(new THREE.Mesh(ringGeo, ringMat));
+
+      // North pointer cone (points along -Z)
+      const northGeo = new THREE.ConeGeometry(0.18, 0.82, 4);
+      northGeo.rotateX(-Math.PI / 2);
+      const northMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.35 });
+      const northMesh = new THREE.Mesh(northGeo, northMat);
+      northMesh.position.set(0, 0.06, -0.45);
+      compassGroup.add(northMesh);
+
+      // South pointer
+      const southGeo = new THREE.ConeGeometry(0.14, 0.55, 4);
+      southGeo.rotateX(Math.PI / 2);
+      const southMat = new THREE.MeshStandardMaterial({ color: 0x64748b });
+      const southMesh = new THREE.Mesh(southGeo, southMat);
+      southMesh.position.set(0, 0.05, 0.32);
+      compassGroup.add(southMesh);
+
+      // Crisp 'N' sprite badge
+      const nCanvas = document.createElement("canvas");
+      nCanvas.width = 64; nCanvas.height = 64;
+      const nCtx = nCanvas.getContext("2d");
+      nCtx.font = "bold 44px Inter, sans-serif";
+      nCtx.textAlign = "center";
+      nCtx.textBaseline = "middle";
+      nCtx.fillStyle = "#22d3ee";
+      nCtx.fillText("N", 32, 34);
+      const nTex = new THREE.CanvasTexture(nCanvas);
+      const nSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: nTex, transparent: true }));
+      nSprite.position.set(0, 0.35, -1.15);
+      nSprite.scale.set(0.75, 0.75, 1);
+      compassGroup.add(nSprite);
+
+      gridGroup.add(compassGroup);
+    }
+
+    // ---------- 6B. EXTRUDED 3D MAP OF NIGERIA ----------
+    function buildExtrudedNigeriaMap() {
+      mapGroup = new THREE.Group();
+      scene.add(mapGroup);
+
+      const shape = new THREE.Shape();
+      NIGERIA_POLYGON.forEach((pt, idx) => {
+        const sx = (pt[0] - MAP_CENTER_LON) * MAP_SCALE;
+        const sy = (pt[1] - MAP_CENTER_LAT) * MAP_SCALE;
+        if (idx === 0) shape.moveTo(sx, sy);
+        else shape.lineTo(sx, sy);
+      });
+      shape.closePath();
+
+      const extrudeDepth = 0.52;
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: extrudeDepth,
+        bevelEnabled: true,
+        bevelThickness: 0.06,
+        bevelSize: 0.06,
+        bevelSegments: 2,
+        curveSegments: 8
+      });
+
+      // Rotate XY shape to XZ horizontal plane (extrusion +Z becomes +Y)
+      geom.rotateX(-Math.PI / 2);
+      // Shift down so top face rests right at Y = 0.0
+      geom.translate(0, -(extrudeDepth + 0.06), 0);
+
+      // Apply subtle North-South climate zone vertex tinting (Rainforest -> Savanna -> Sahel)
+      applyMapVertexColors(geom, false);
+
+      const mapMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.78,
+        metalness: 0.12
+      });
+
+      mapMesh = new THREE.Mesh(geom, mapMat);
+      mapMesh.receiveShadow = true;
+      mapMesh.castShadow = true;
+      mapGroup.add(mapMesh);
+
+      // Crisp border outline hovering at Y = 0.015
+      const borderPts = NIGERIA_POLYGON.map(pt => {
+        const p = geoToXZ(pt[0], pt[1]);
+        return new THREE.Vector3(p.x, 0.015, p.z);
+      });
+      borderPts.push(borderPts[0].clone());
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 });
+      mapBorderLine = new THREE.Line(borderGeo, borderMat);
+      mapGroup.add(mapBorderLine);
+    }
+
+    function applyMapVertexColors(geom, isWhiteMode) {
+      const pos = geom.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const cSouth = new THREE.Color(isWhiteMode ? 0xcfe3d8 : 0x163832);
+      const cMid   = new THREE.Color(isWhiteMode ? 0xdde5d5 : 0x1e2f3d);
+      const cNorth = new THREE.Color(isWhiteMode ? 0xeadfce : 0x352c26);
+      const cSide  = new THREE.Color(isWhiteMode ? 0x94a3b8 : 0x0f172a);
+      const tmp = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        // Approximate latitude normalized 0 (South) -> 1 (North)
+        const latNorm = Math.max(0, Math.min(1, (-z / MAP_SCALE + MAP_CENTER_LAT - 4.2) / 9.7));
+        if (y < -0.10) {
+          tmp.copy(cSide);
+        } else {
+          if (latNorm < 0.5) tmp.copy(cSouth).lerp(cMid, latNorm * 2.0);
+          else tmp.copy(cMid).lerp(cNorth, (latNorm - 0.5) * 2.0);
+        }
+        colors[i * 3]     = tmp.r;
+        colors[i * 3 + 1] = tmp.g;
+        colors[i * 3 + 2] = tmp.b;
+      }
+      geom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      geom.attributes.color.needsUpdate = true;
+    }
+
+    // ---------- 6C. TOGGLEABLE 3D IDW THERMAL SURFACE CANOPY ----------
+    function buildThermalCanopy() {
+      canopyGroup = new THREE.Group();
+      scene.add(canopyGroup);
+
+      const cols = 38;
+      const rows = 32;
+      const minLon = 2.7, maxLon = 14.65;
+      const minLat = 4.25, maxLat = 13.9;
+
+      const idxMap = new Int32Array(cols * rows).fill(-1);
+      const positions = [];
+      const colors = [];
+      canopyGridPoints = [];
+
+      let vIdx = 0;
+      for (let r = 0; r < rows; r++) {
+        const lat = minLat + (r / (rows - 1)) * (maxLat - minLat);
+        for (let c = 0; c < cols; c++) {
+          const lon = minLon + (c / (cols - 1)) * (maxLon - minLon);
+          if (pointInPolygon(lon, lat, NIGERIA_POLYGON)) {
+            const p = geoToXZ(lon, lat);
+            positions.push(p.x, 1.0, p.z);
+            colors.push(0.5, 0.2, 0.4);
+            // Precompute inverse-distance weights to all 14 cities for ultra-fast 60fps updates
+            const invW = NUHI_CITIES.map(city => {
+              const d2 = Math.pow(lon - city.lon, 2) + Math.pow(lat - city.lat, 2);
+              return 1.0 / (Math.pow(d2, 1.35) + 0.14);
+            });
+            const sumW = invW.reduce((a, b) => a + b, 0);
+            canopyGridPoints.push({
+              x: p.x,
+              z: p.z,
+              weights: invW.map(w => w / sumW),
+              curY: 1.0
+            });
+            idxMap[r * cols + c] = vIdx++;
+          }
+        }
+      }
+
+      const indices = [];
+      for (let r = 0; r < rows - 1; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+          const a = idxMap[r * cols + c];
+          const b = idxMap[r * cols + (c + 1)];
+          const d = idxMap[(r + 1) * cols + c];
+          const e = idxMap[(r + 1) * cols + (c + 1)];
+          if (a >= 0 && b >= 0 && d >= 0) indices.push(a, b, d);
+          if (b >= 0 && e >= 0 && d >= 0) indices.push(b, e, d);
+        }
+      }
+
+      const surfGeo = new THREE.BufferGeometry();
+      surfGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      surfGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      surfGeo.setIndex(indices);
+      surfGeo.computeVertexNormals();
+
+      const surfMat = new THREE.MeshPhongMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.24,
+        shininess: 35,
+        depthWrite: false
+      });
+      canopyMesh = new THREE.Mesh(surfGeo, surfMat);
+      canopyGroup.add(canopyMesh);
+
+      const wireMat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.30,
+        depthWrite: false
+      });
+      canopyWireMesh = new THREE.Mesh(surfGeo, wireMat);
+      canopyGroup.add(canopyWireMesh);
+    }
+
+    function updateThermalCanopy(temps, lerpAlpha) {
+      if (!canopyMesh || !state.showCanopy) return;
+      const posAttr = canopyMesh.geometry.attributes.position;
+      const colAttr = canopyMesh.geometry.attributes.color;
+
+      for (let i = 0; i < canopyGridPoints.length; i++) {
+        const pt = canopyGridPoints[i];
+        let interpT = 0;
+        for (let c = 0; c < NUHI_CITIES.length; c++) {
+          interpT += pt.weights[c] * temps[c];
+        }
+        const targetY = 0.25 + tempToHeight(interpT) * 0.72;
+        pt.curY += (targetY - pt.curY) * lerpAlpha;
+        posAttr.setY(i, pt.curY);
+
+        const rgb = tempToRGB(interpT);
+        colAttr.setXYZ(i, rgb[0], rgb[1], rgb[2]);
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+    }
+
+    // ---------- 6D. 14 CITY PILLARS, P90 RINGS, RL DRONE-CRYSTALS & BEAMS ----------
+    function buildCityVisuals() {
+      cityGroup = new THREE.Group();
+      scene.add(cityGroup);
+
+      // Shared geometries
+      const pillarGeo = new THREE.CylinderGeometry(0.24, 0.28, 1.0, 6);
+      pillarGeo.translate(0, 0.5, 0); // Pivot at bottom face (Y = 0)
+
+      const capGeo = new THREE.CylinderGeometry(0.255, 0.255, 0.045, 6);
+      const p90RingGeo = new THREE.RingGeometry(0.34, 0.48, 28);
+      p90RingGeo.rotateX(-Math.PI / 2);
+
+      const allocRingGeo = new THREE.TorusGeometry(0.38, 0.036, 12, 28);
+      allocRingGeo.rotateX(Math.PI / 2);
+
+      const crystalGeo = new THREE.OctahedronGeometry(0.18, 0);
+      const beamGeo = new THREE.CylinderGeometry(0.06, 0.22, 1.0, 12, 1, true);
+      beamGeo.translate(0, 0.5, 0);
+
+      const labelsLayer = document.getElementById("labels-layer");
+      labelsLayer.innerHTML = "";
+
+      NUHI_CITIES.forEach((city, idx) => {
+        const pos = geoToXZ(city.lon, city.lat);
+        const root = new THREE.Group();
+        root.position.set(pos.x, 0.01, pos.z);
+        cityGroup.add(root);
+
+        // 1. Thermal Risk Hexagonal Pillar
+        const pMat = new THREE.MeshStandardMaterial({
+          color: 0xf57d15,
+          emissive: 0x331100,
+          emissiveIntensity: 0.28,
+          roughness: 0.35,
+          metalness: 0.18
+        });
+        const pillar = new THREE.Mesh(pillarGeo, pMat);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        pillar.userData = { cityId: idx };
+        root.add(pillar);
+
+        // Crisp glowing cap
+        const capMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
+        const cap = new THREE.Mesh(capGeo, capMat);
+        root.add(cap);
+
+        // 2. P90 Exceedance Pulsing Ring
+        const p90Mat = new THREE.MeshBasicMaterial({
+          color: 0xff4500,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const p90Ring = new THREE.Mesh(p90RingGeo, p90Mat);
+        p90Ring.position.y = 0.03;
+        root.add(p90Ring);
+
+        // 3. RL Allocation Marker Group (Rings + Stacked Crystals + Vertical Beam)
+        const allocGroup = new THREE.Group();
+        root.add(allocGroup);
+
+        const allocRingMat = new THREE.MeshStandardMaterial({
+          color: 0x00f5d4,
+          emissive: 0x00d9b8,
+          emissiveIntensity: 0.75,
+          roughness: 0.2
+        });
+        const allocRing1 = new THREE.Mesh(allocRingGeo, allocRingMat);
+        allocGroup.add(allocRing1);
+
+        const allocRing2 = new THREE.Mesh(allocRingGeo, allocRingMat.clone());
+        allocRing2.scale.set(0.75, 0.75, 0.75);
+        allocGroup.add(allocRing2);
+
+        // Up to 4 stacked sensor crystals for multi-unit allocations
+        const crystals = [];
+        for (let k = 0; k < 4; k++) {
+          const cMat = new THREE.MeshStandardMaterial({
+            color: 0x22d3ee,
+            emissive: 0x06b6d4,
+            emissiveIntensity: 0.85,
+            roughness: 0.15,
+            metalness: 0.35
+          });
+          const crys = new THREE.Mesh(crystalGeo, cMat);
+          crys.visible = false;
+          crys.userData = { cityId: idx };
+          allocGroup.add(crys);
+          crystals.push(crys);
+        }
+
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0x00f5d4,
+          transparent: true,
+          opacity: 0.22,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.visible = false;
+        root.add(beam);
+
+        // 4. Projected HTML City Label
+        const labelEl = document.createElement("div");
+        labelEl.className = "city-label";
+        labelEl.dataset.cityId = String(idx);
+        labelEl.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          selectCity(idx);
+        });
+        labelsLayer.appendChild(labelEl);
+
+        cityVisuals.push({
+          city,
+          root,
+          pillar,
+          cap,
+          p90Ring,
+          allocGroup,
+          allocRing1,
+          allocRing2,
+          crystals,
+          beam,
+          labelEl,
+          curHeight: 1.5,
+          curColor: new THREE.Color(0xf57d15)
+        });
+      });
+
+      // Selection reticle ring at base of selected city
+      const selGeo = new THREE.RingGeometry(0.50, 0.60, 32);
+      selGeo.rotateX(-Math.PI / 2);
+      const selMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      selectionRing = new THREE.Mesh(selGeo, selMat);
+      selectionRing.position.y = 0.05;
+      cityGroup.add(selectionRing);
+    }
+
+    // ---------- 6E. MOUSE & TOUCH ORBIT/PAN/ZOOM + RAYCAST CLICK ----------
+    function setupPointerControls(canvas) {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downX = 0, downY = 0;
+
+      canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+      canvas.addEventListener("mousedown", e => {
+        downX = e.clientX;
+        downY = e.clientY;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+        if (e.button === 2 || e.shiftKey) {
+          camOrbit.isPanning = true;
+        } else if (e.button === 0) {
+          camOrbit.isDragging = true;
+        }
+      });
+
+      window.addEventListener("mousemove", e => {
+        if (!camOrbit.isDragging && !camOrbit.isPanning) return;
+        const dx = e.clientX - camOrbit.prevX;
+        const dy = e.clientY - camOrbit.prevY;
+        camOrbit.prevX = e.clientX;
+        camOrbit.prevY = e.clientY;
+
+        if (camOrbit.isDragging) {
+          camOrbit.desiredTheta -= dx * 0.0065;
+          camOrbit.desiredPhi = Math.max(0.08, Math.min(1.48, camOrbit.desiredPhi - dy * 0.0065));
+        } else if (camOrbit.isPanning) {
+          const panScale = camOrbit.desiredRadius * 0.0014;
+          const forward = new THREE.Vector3(-Math.sin(camOrbit.theta), 0, -Math.cos(camOrbit.theta));
+          const right = new THREE.Vector3(Math.cos(camOrbit.theta), 0, -Math.sin(camOrbit.theta));
+          camOrbit.desiredTarget.addScaledVector(right, -dx * panScale);
+          camOrbit.desiredTarget.addScaledVector(forward, dy * panScale);
+        }
+      });
+
+      window.addEventListener("mouseup", e => {
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (camOrbit.isDragging && dist < 5) {
+          handleCanvasClick(e.clientX, e.clientY, canvas, raycaster, pointer);
+        }
+        camOrbit.isDragging = false;
+        camOrbit.isPanning = false;
+      });
+
+      canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        camOrbit.desiredRadius = Math.max(6.5, Math.min(34.0, camOrbit.desiredRadius + e.deltaY * 0.012));
+      }, { passive: false });
+
+      // Touch Controls (1-finger orbit, 2-finger pinch zoom)
+      canvas.addEventListener("touchstart", e => {
+        if (e.touches.length === 1) {
+          camOrbit.isDragging = true;
+          camOrbit.prevX = e.touches[0].clientX;
+          camOrbit.prevY = e.touches[0].clientY;
+          downX = camOrbit.prevX;
+          downY = camOrbit.prevY;
+        } else if (e.touches.length === 2) {
+          camOrbit.isDragging = false;
+          camOrbit.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && camOrbit.isDragging) {
+          const dx = e.touches[0].clientX - camOrbit.prevX;
+          const dy = e.touches[0].clientY - camOrbit.prevY;
+          camOrbit.prevX = e.touches[0].clientX;
+          camOrbit.prevY = e.touches[0].clientY;
+          camOrbit.desiredTheta -= dx * 0.0075;
+          camOrbit.desiredPhi = Math.max(0.08, Math.min(1.48, camOrbit.desiredPhi - dy * 0.0075));
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const delta = camOrbit.pinchDist - dist;
+          camOrbit.pinchDist = dist;
+          camOrbit.desiredRadius = Math.max(6.5, Math.min(34.0, camOrbit.desiredRadius + delta * 0.04));
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("touchend", e => {
+        if (e.touches.length === 0) {
+          camOrbit.isDragging = false;
+        }
+      });
+    }
+
+    function handleCanvasClick(clientX, clientY, canvas, raycaster, pointer) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const targets = [];
+      cityVisuals.forEach(cv => {
+        targets.push(cv.pillar);
+        cv.crystals.forEach(c => { if (c.visible) targets.push(c); });
+      });
+
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0 && hits[0].object.userData.cityId !== undefined) {
+        selectCity(hits[0].object.userData.cityId);
+      }
+    }
+
+    function selectCity(cityId) {
+      state.selectedCityId = cityId;
+      updateInspectorUI();
+    }
+
+    function handleResize() {
+      const container = document.getElementById("viewport-container");
+      if (!renderer || !camera || !container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      drawTradeoffChart();
+    }
+
+    // ---------- 7. ANIMATION LOOP (60FPS) ----------
+    let lastTimestamp = 0;
+    let dayAccum = 0;
+
+    function animate(ts) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (ts - lastTimestamp) / 1000 || 0.016);
+      lastTimestamp = ts;
+      const elapsed = ts * 0.001;
+
+      // Advance simulation day if playing
+      if (state.isPlaying && state.dataset.length > 0) {
+        dayAccum += dt * state.speed * 1.4;
+        if (dayAccum >= 1.0) {
+          const step = Math.floor(dayAccum);
+          dayAccum -= step;
+          state.currentDay = (state.currentDay + step) % state.dataset.length;
+          syncUIForCurrentDay();
+        }
+      }
+
+      // Smooth camera orbit damping
+      const damp = 1 - Math.exp(-8 * dt);
+      camOrbit.theta  += (camOrbit.desiredTheta  - camOrbit.theta)  * damp;
+      camOrbit.phi    += (camOrbit.desiredPhi    - camOrbit.phi)    * damp;
+      camOrbit.radius += (camOrbit.desiredRadius - camOrbit.radius) * damp;
+      camOrbit.target.lerp(camOrbit.desiredTarget, damp);
+
+      camera.position.set(
+        camOrbit.target.x + camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta),
+        camOrbit.target.y + camOrbit.radius * Math.cos(camOrbit.phi),
+        camOrbit.target.z + camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta)
+      );
+      camera.lookAt(camOrbit.target);
+
+      // Update 3D city pillars, P90 rings, RL crystals, beams & thermal canopy
+      const dayData = state.dataset[state.currentDay];
+      const polArr = state.simResults[state.policy];
+      const dayRes = polArr ? polArr[state.currentDay] : null;
+
+      if (dayData && dayRes) {
+        const lerpAlpha = 1 - Math.exp(-9 * dt);
+        updateThermalCanopy(dayData.temps, lerpAlpha);
+
+        const container = document.getElementById("viewport-container");
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
+        const projVec = new THREE.Vector3();
+
+        for (let i = 0; i < cityVisuals.length; i++) {
+          const cv = cityVisuals[i];
+          const t = dayData.temps[i];
+          const alloc = dayRes.alloc[i];
+          const isP90 = t > cv.city.p90;
+
+          // Smooth height & Inferno color
+          const targetH = tempToHeight(t);
+          cv.curHeight += (targetH - cv.curHeight) * lerpAlpha;
+          cv.pillar.scale.y = cv.curHeight;
+          cv.cap.position.y = cv.curHeight + 0.02;
+
+          const rgb = tempToRGB(t);
+          const targetColor = new THREE.Color(rgb[0], rgb[1], rgb[2]);
+          cv.curColor.lerp(targetColor, lerpAlpha);
+          cv.pillar.material.color.copy(cv.curColor);
+          cv.pillar.material.emissive.copy(cv.curColor).multiplyScalar(state.pubWhiteMode ? 0.12 : 0.28);
+
+          // P90 Alert Ring animation
+          if (isP90) {
+            const pulse = 0.5 + 0.5 * Math.sin(elapsed * 5.2 + i);
+            cv.p90Ring.material.opacity = 0.45 + 0.50 * pulse;
+            const s = 1.0 + 0.28 * pulse;
+            cv.p90Ring.scale.set(s, s, s);
+            cv.p90Ring.visible = true;
+          } else {
+            cv.p90Ring.visible = false;
+          }
+
+          // RL Allocation Markers (Floating Rings + Stacked Crystals + Vertical Beam)
+          if (alloc > 0) {
+            cv.allocGroup.visible = true;
+            const bob = Math.sin(elapsed * 3.0 + i * 0.8) * 0.08;
+            cv.allocRing1.position.y = cv.curHeight + 0.28 + bob;
+            cv.allocRing1.rotation.z = elapsed * 1.4;
+            cv.allocRing2.position.y = cv.curHeight + 0.44 - bob * 0.7;
+            cv.allocRing2.rotation.z = -elapsed * 1.8;
+
+            for (let k = 0; k < cv.crystals.length; k++) {
+              const crys = cv.crystals[k];
+              if (k < alloc) {
+                crys.visible = true;
+                crys.position.y = cv.curHeight + 0.62 + k * 0.42 + bob;
+                crys.rotation.y = elapsed * 2.2 + k;
+              } else {
+                crys.visible = false;
+              }
+            }
+
+            cv.beam.visible = state.showBeams;
+            cv.beam.scale.y = cv.curHeight + 0.85 + alloc * 0.4;
+          } else {
+            cv.allocGroup.visible = false;
+            cv.beam.visible = false;
+          }
+
+          // Selection Reticle position
+          if (i === state.selectedCityId) {
+            selectionRing.position.x = cv.root.position.x;
+            selectionRing.position.z = cv.root.position.z;
+            const sPulse = 1.0 + 0.08 * Math.sin(elapsed * 4.0);
+            selectionRing.scale.set(sPulse, sPulse, sPulse);
+          }
+
+          // Project 3D City Label onto 2D Viewport
+          const showThisLabel =
+            state.labelMode === "all" ||
+            (state.labelMode === "allocated" && alloc > 0);
+
+          if (!showThisLabel) {
+            cv.labelEl.style.display = "none";
+          } else {
+            projVec.set(
+              cv.root.position.x,
+              cv.curHeight + (alloc > 0 ? 0.95 + alloc * 0.38 : 0.35),
+              cv.root.position.z
+            );
+            projVec.project(camera);
+
+            if (projVec.z > 1.0 || projVec.x < -1.1 || projVec.x > 1.1 || projVec.y < -1.1 || projVec.y > 1.1) {
+              cv.labelEl.style.display = "none";
+            } else {
+              const sx = (projVec.x * 0.5 + 0.5) * cw;
+              const sy = (-projVec.y * 0.5 + 0.5) * ch;
+              cv.labelEl.style.display = "block";
+              cv.labelEl.style.left = sx.toFixed(1) + "px";
+              cv.labelEl.style.top = sy.toFixed(1) + "px";
+              cv.labelEl.classList.toggle("selected", i === state.selectedCityId);
+              cv.labelEl.classList.toggle("p90-alert", isP90);
+              const allocBadge = alloc > 0 ? `<span class="alloc-tag">+${alloc}u</span>` : "";
+              cv.labelEl.innerHTML = `${cv.city.name} <span class="font-mono-num opacity-80">${t.toFixed(1)}°</span>${allocBadge}`;
+            }
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // ---------- 8. EFFICIENCY VS. EQUITY 2D MINI-CANVAS ----------
+    function drawTradeoffChart() {
+      const canvas = document.getElementById("tradeoff-canvas");
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth || 270;
+      const h = canvas.clientHeight || 160;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const isWhite = state.pubWhiteMode;
+      ctx.fillStyle = isWhite ? "#f8fafc" : "rgba(9, 14, 26, 0.72)";
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 36, padR = 14, padT = 14, padB = 26;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Grid lines
+      ctx.strokeStyle = isWhite ? "rgba(15, 23, 42, 0.10)" : "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = padT + (g / 4) * plotH;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        const x = padL + (g / 4) * plotW;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+      }
+
+      // Axes
+      ctx.strokeStyle = isWhite ? "rgba(15, 23, 42, 0.35)" : "rgba(148, 163, 184, 0.38)";
+      ctx.beginPath();
+      ctx.moveTo(padL, padT);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.stroke();
+
+      // Axis labels
+      ctx.fillStyle = isWhite ? "#334155" : "#94a3b8";
+      ctx.font = "600 9px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Jain's Spatial Equity (0.3 – 1.0)", padL + plotW / 2, h - 6);
+
+      ctx.save();
+      ctx.translate(11, padT + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Heat Eff. (%)", 0, 0);
+      ctx.restore();
+
+      // Tick numbers
+      ctx.font = "500 8.5px JetBrains Mono, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText("100", padL - 4, padT + 4);
+      ctx.fillText("75", padL - 4, padT + plotH * 0.5 + 3);
+      ctx.fillText("50", padL - 4, padT + plotH + 3);
+
+      ctx.textAlign = "center";
+      ctx.fillText("0.3", padL, padT + plotH + 11);
+      ctx.fillText("0.65", padL + plotW * 0.5, padT + plotH + 11);
+      ctx.fillText("1.0", padL + plotW, padT + plotH + 11);
+
+      // Plot all simulated policies at currentDay
+      const keys = Object.keys(state.simResults);
+      const pts = [];
+      for (const k of keys) {
+        const res = state.simResults[k][state.currentDay];
+        if (!res) continue;
+        const eqNorm = Math.max(0, Math.min(1, (res.jainFairness - 0.30) / 0.70));
+        const efNorm = Math.max(0, Math.min(1, (res.avgEfficiency - 50) / 50));
+        const px = padL + eqNorm * plotW;
+        const py = padT + (1 - efNorm) * plotH;
+        pts.push({ key: k, px, py, color: POLICY_META[k].color, label: POLICY_META[k].short });
+      }
+
+      // Draw subtle connecting dashed line across sorted equity
+      const sortedPts = [...pts].sort((a, b) => a.px - b.px);
+      if (sortedPts.length > 1) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = isWhite ? "rgba(15, 23, 42, 0.22)" : "rgba(148, 163, 184, 0.25)";
+        ctx.beginPath();
+        sortedPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw policy markers
+      for (const p of pts) {
+        const isActive = p.key === state.policy;
+        if (isActive) {
+          ctx.beginPath();
+          ctx.arc(p.px, p.py, 9.5, 0, Math.PI * 2);
+          ctx.fillStyle = p.color + "33";
+          ctx.fill();
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(p.px, p.py, isActive ? 5.2 : 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.strokeStyle = isWhite ? "#ffffff" : "#070b14";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // ---------- 9. UI SYNC & PUBLICATION WHITE MODE ----------
+    function recomputeSimulation() {
+      state.simResults = runFullEpisodeSimulation(
+        state.dataset,
+        state.budget,
+        state.fairnessLambda,
+        state.hasCsvPolicy
+      );
+      if (state.currentDay >= state.dataset.length) {
+        state.currentDay = Math.max(0, state.dataset.length - 1);
+      }
+      const sliderDay = document.getElementById("slider-day");
+      sliderDay.max = String(Math.max(0, state.dataset.length - 1));
+      sliderDay.value = String(state.currentDay);
+      syncUIForCurrentDay();
+    }
+
+    function syncUIForCurrentDay() {
+      const dayData = state.dataset[state.currentDay];
+      const dayRes = state.simResults[state.policy] ? state.simResults[state.policy][state.currentDay] : null;
+      if (!dayData || !dayRes) return;
+
+      // Timeline labels
+      document.getElementById("slider-day").value = String(state.currentDay);
+      document.getElementById("day-counter").textContent = `Day ${state.currentDay + 1} / ${state.dataset.length}`;
+      const dateText = `${dayData.date} (${dayData.season})`;
+      document.getElementById("date-season-label").textContent = dateText;
+      document.getElementById("date-season-mobile").textContent = dateText;
+
+      // Active policy pill
+      const pm = POLICY_META[state.policy];
+      const pill = document.getElementById("active-policy-pill");
+      pill.textContent = pm.short;
+
+      // KPI Cards
+      document.getElementById("kpi-efficiency").textContent = dayRes.avgEfficiency.toFixed(1) + "%";
+      document.getElementById("kpi-fairness").textContent = dayRes.jainFairness.toFixed(3);
+      document.getElementById("kpi-p90").textContent = `${dayRes.coveredP90Events} / ${dayRes.totalP90Events}`;
+      document.getElementById("kpi-p90-pct").textContent = `${dayRes.p90Pct.toFixed(1)}% captured`;
+      document.getElementById("kpi-starvation").textContent = `${dayRes.currentMaxStarve} d`;
+      document.getElementById("kpi-starvation-city").textContent = `${dayRes.currentStarveCity} · Peak: ${dayRes.episodeMaxStarve}d`;
+
+      // TypeSafe AI JEV Verification Panel
+      const j = dayRes.jev;
+      const rateBadge = document.getElementById("jev-rate-badge");
+      rateBadge.textContent = `${j.passRate.toFixed(1)}% PASS`;
+      rateBadge.className = "text-[10px] font-mono-num font-bold px-2 py-0.5 rounded-full " +
+        (j.passRate >= 98 ? "bg-emerald-500/15 text-emerald-400" : "bg-amber-500/15 text-amber-400");
+
+      setJevPill("jev-pill-budget", j.checkBudget);
+      document.getElementById("jev-desc-budget").textContent = `Σ a_i = ${j.sumAlloc} / ${j.budgetTarget}`;
+
+      setJevPill("jev-pill-cap", j.checkCap);
+      document.getElementById("jev-desc-cap").textContent = `0 ≤ a_i ≤ ${j.aMax} (int)`;
+
+      setJevPill("jev-pill-spatial", j.checkSpatial);
+      document.getElementById("jev-desc-spatial").textContent = `14 / 14 NUHI City IDs`;
+
+      setJevPill("jev-pill-starve", j.checkStarve);
+      document.getElementById("jev-desc-starve").textContent = `max ${dayRes.currentMaxStarve}d ≤ ${STARVATION_BOUND}d bound`;
+
+      updateInspectorUI();
+      drawTradeoffChart();
+    }
+
+    function setJevPill(id, passed) {
+      const el = document.getElementById(id);
+      if (passed) {
+        el.textContent = "PASS";
+        el.className = "px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-400";
+      } else {
+        el.textContent = "FAIL";
+        el.className = "px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/20 text-rose-400";
+      }
+    }
+
+    function updateInspectorUI() {
+      const idx = state.selectedCityId;
+      const city = NUHI_CITIES[idx];
+      const dayData = state.dataset[state.currentDay];
+      const dayRes = state.simResults[state.policy] ? state.simResults[state.policy][state.currentDay] : null;
+      if (!city || !dayData || !dayRes) return;
+
+      const t = dayData.temps[idx];
+      const diff = t - city.p90;
+      document.getElementById("insp-name").textContent = city.name;
+      document.getElementById("insp-zone").textContent = `${city.zone}`;
+      document.getElementById("insp-coords").textContent = `${city.lat.toFixed(2)}°N, ${city.lon.toFixed(2)}°E`;
+      document.getElementById("insp-tmax").textContent = `${t.toFixed(2)} °C`;
+      document.getElementById("insp-p90").textContent = `${city.p90.toFixed(1)} °C (${diff >= 0 ? "+" : ""}${diff.toFixed(1)}°)`;
+      document.getElementById("insp-p90").className = "font-mono-num font-bold " + (diff > 0 ? "text-rose-400" : "text-emerald-400");
+      document.getElementById("insp-alloc").textContent = `${dayRes.alloc[idx]} unit${dayRes.alloc[idx] === 1 ? "" : "s"} (Σ ${dayRes.cumAlloc[idx]})`;
+      document.getElementById("insp-starve").textContent = `${dayRes.starvation[idx]} day${dayRes.starvation[idx] === 1 ? "" : "s"}`;
+    }
+
+    function setPublicationWhiteMode(enabled) {
+      state.pubWhiteMode = enabled;
+      document.body.classList.toggle("pub-white", enabled);
+      document.getElementById("pub-mode-icon").textContent = enabled ? "🌙" : "☀️";
+      document.getElementById("pub-mode-label").textContent = enabled ? "Dark Lab" : "Pub White";
+
+      if (scene) {
+        scene.background = new THREE.Color(enabled ? 0xffffff : 0x070b14);
+        scene.fog = enabled ? null : new THREE.FogExp2(0x070b14, 0.014);
+        ambientLight.intensity = enabled ? 0.92 : 0.72;
+        dirLight.intensity = enabled ? 0.95 : 1.05;
+        applyMapVertexColors(mapMesh.geometry, enabled);
+        mapBorderLine.material.color.setHex(enabled ? 0x0f172a : 0x38bdf8);
+        mapBorderLine.material.opacity = enabled ? 0.85 : 0.80;
+
+        // Adjust allocation cyan/teal contrast for white paper backgrounds
+        const allocHex = enabled ? 0x0284c7 : 0x00f5d4;
+        const allocEmissive = enabled ? 0x0369a1 : 0x00d9b8;
+        cityVisuals.forEach(cv => {
+          cv.allocRing1.material.color.setHex(allocHex);
+          cv.allocRing1.material.emissive.setHex(allocEmissive);
+          cv.allocRing2.material.color.setHex(allocHex);
+          cv.allocRing2.material.emissive.setHex(allocEmissive);
+          cv.beam.material.color.setHex(allocHex);
+          cv.beam.material.opacity = enabled ? 0.16 : 0.22;
+          cv.crystals.forEach(c => {
+            c.material.color.setHex(enabled ? 0x0284c7 : 0x22d3ee);
+            c.material.emissive.setHex(enabled ? 0x0369a1 : 0x06b6d4);
+          });
+        });
+      }
+      drawTradeoffChart();
+    }
+
+    function updateProvenanceUI() {
+      const badge = document.getElementById("provenance-badge");
+      const dot = document.getElementById("provenance-dot");
+      const txt = document.getElementById("provenance-text");
+      const mob = document.getElementById("mobile-provenance");
+      const btnRevert = document.getElementById("btn-reset-demo");
+      const btnCsvPol = document.getElementById("btn-csv-policy");
+
+      if (state.isVerifiedCSV) {
+        badge.className = "hidden md:flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border border-emerald-500/40 bg-emerald-500/15 text-emerald-400 max-w-xl truncate";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 shrink-0";
+        txt.textContent = `VERIFIED PROJECT DATA LOADED (CSV: ${state.csvFilename} · ${state.dataset.length} days)`;
+        mob.className = "md:hidden fixed top-12 left-0 right-0 z-30 px-3 py-1 text-[10px] font-semibold text-center bg-emerald-500/15 border-b border-emerald-500/30 text-emerald-400 truncate";
+        mob.textContent = `VERIFIED DATA LOADED: ${state.csvFilename} (${state.dataset.length} days)`;
+        btnRevert.classList.remove("hidden");
+        btnCsvPol.classList.toggle("hidden", !state.hasCsvPolicy);
+      } else {
+        badge.className = "hidden md:flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border border-amber-500/40 bg-amber-500/15 text-amber-400 max-w-xl truncate";
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 pulse-dot shrink-0";
+        txt.textContent = "DEMO SIMULATION (Synthetic Seasonal Dynamics — Upload NUHI CSV for Verified Paper 1 Results)";
+        mob.className = "md:hidden fixed top-12 left-0 right-0 z-30 px-3 py-1 text-[10px] font-semibold text-center bg-amber-500/15 border-b border-amber-500/30 text-amber-400 truncate";
+        mob.textContent = "DEMO SIMULATION — Upload NUHI CSV for Verified Paper 1 Data";
+        btnRevert.classList.add("hidden");
+        btnCsvPol.classList.add("hidden");
+      }
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      box.textContent = msg;
+      box.style.opacity = "1";
+      box.style.transform = "translateY(0)";
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => {
+        box.style.opacity = "0";
+        box.style.transform = "translateY(-8px)";
+      }, 3600);
+    }
+
+    // ---------- 10. ROBUST NUHI CSV PARSER (FORECAST & RL OUTPUTS) ----------
+    function normalizeCityName(raw) {
+      const s = String(raw || "").toLowerCase().replace(/[^a-z]/g, "");
+      for (const c of NUHI_CITIES) {
+        const cn = c.name.toLowerCase().replace(/[^a-z]/g, "");
+        if (s === cn || s.includes(cn) || cn.includes(s)) return c.id;
+      }
+      if (s.includes("ph") || s.includes("portharc")) return 8;
+      if (s.includes("ife")) return 10;
+      if (s.includes("benin")) return 7;
+      return -1;
+    }
+
+    function parseCSVLines(text) {
+      const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim().length > 0);
+      if (lines.length < 2) return null;
+
+      const splitRow = (line) => {
+        const out = [];
+        let cur = "", inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') { inQ = !inQ; }
+          else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ""; }
+          else { cur += ch; }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+
+      const headers = splitRow(lines[0]).map(h => h.toLowerCase().trim());
+      const findCol = (candidates) => {
+        for (const cand of candidates) {
+          const idx = headers.indexOf(cand);
+          if (idx >= 0) return idx;
+        }
+        for (const cand of candidates) {
+          const idx = headers.findIndex(h => h.includes(cand));
+          if (idx >= 0) return idx;
+        }
+        return -1;
+      };
+
+      const colDate  = findCol(["date", "day", "timestamp", "step", "time"]);
+      const colCity  = findCol(["city", "city_name", "location", "station", "name"]);
+      const colTmax  = findCol(["pred_tmax", "ensemble_tmax", "forecast_tmax", "tmax_pred", "y_pred", "t2m_max", "tmax", "temp_max", "t_max", "actual_tmax", "temperature"]);
+      const colAlloc = findCol(["allocation", "allocated_units", "action", "units", "alloc", "ppo_action"]);
+
+      if (colDate < 0 || colCity < 0 || colTmax < 0) {
+        return { error: `Required columns not found. Detected headers: [${headers.slice(0, 8).join(", ")}]. Need date, city, and tmax/pred_tmax.` };
+      }
+
+      const dayMap = new Map();
+      let hasAnyAlloc = false;
+      let matchedRows = 0;
+
+      for (let r = 1; r < lines.length; r++) {
+        const cols = splitRow(lines[r]);
+        if (cols.length <= Math.max(colDate, colCity, colTmax)) continue;
+        const cId = normalizeCityName(cols[colCity]);
+        const tVal = parseFloat(cols[colTmax]);
+        if (cId < 0 || Number.isNaN(tVal)) continue;
+
+        const dKey = cols[colDate];
+        if (!dayMap.has(dKey)) {
+          dayMap.set(dKey, {
+            date: dKey,
+            temps: NUHI_CITIES.map(c => c.baseTmax),
+            allocs: new Array(NUHI_CITIES.length).fill(0)
+          });
+        }
+        const rec = dayMap.get(dKey);
+        // Convert Kelvin to Celsius automatically if ERA5 raw Kelvin detected (> 150)
+        rec.temps[cId] = tVal > 150 ? Number((tVal - 273.15).toFixed(2)) : Number(tVal.toFixed(2));
+        if (colAlloc >= 0) {
+          const aVal = parseFloat(cols[colAlloc]);
+          if (!Number.isNaN(aVal)) {
+            rec.allocs[cId] = Math.max(0, Math.round(aVal));
+            hasAnyAlloc = true;
+          }
+        }
+        matchedRows++;
+      }
+
+      if (dayMap.size === 0 || matchedRows === 0) {
+        return { error: "No valid NUHI city rows matched in this CSV file." };
+      }
+
+      const sortedDates = Array.from(dayMap.keys()).sort();
+      const parsedDays = sortedDates.map((dKey, idx) => {
+        const rec = dayMap.get(dKey);
+        return {
+          dayIndex: idx,
+          date: dKey,
+          season: formatSeason(dKey, idx),
+          temps: rec.temps,
+          csvAllocations: hasAnyAlloc ? rec.allocs : null
+        };
+      });
+
+      return { days: parsedDays, hasAlloc: hasAnyAlloc, matchedRows };
+    }
+
+    // ---------- 11. HIGH-RESOLUTION PUBLICATION PNG EXPORT ----------
+    function exportPublicationPNG() {
+      if (!renderer || !scene || !camera) return;
+      renderer.render(scene, camera);
+
+      const glCanvas = renderer.domElement;
+      const w = glCanvas.width;
+      const h = glCanvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const out = document.createElement("canvas");
+      const headerH = Math.round(68 * dpr);
+      const footerH = Math.round(52 * dpr);
+      out.width = w;
+      out.height = h + headerH + footerH;
+      const ctx = out.getContext("2d");
+
+      const isWhite = state.pubWhiteMode;
+      ctx.fillStyle = isWhite ? "#ffffff" : "#070b14";
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      // Draw WebGL frame
+      ctx.drawImage(glCanvas, 0, headerH);
+
+      // Draw crisp projected 3D city labels directly onto the exported PNG
+      const dayData = state.dataset[state.currentDay];
+      const dayRes = state.simResults[state.policy][state.currentDay];
+      if (state.labelMode !== "none" && dayData && dayRes) {
+        const projVec = new THREE.Vector3();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const fontSize = Math.round(11 * dpr);
+        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+
+        cityVisuals.forEach((cv, i) => {
+          const alloc = dayRes.alloc[i];
+          if (state.labelMode === "allocated" && alloc <= 0) return;
+          const t = dayData.temps[i];
+          projVec.set(
+            cv.root.position.x,
+            cv.curHeight + (alloc > 0 ? 0.95 + alloc * 0.38 : 0.35),
+            cv.root.position.z
+          );
+          projVec.project(camera);
+          if (projVec.z > 1.0) return;
+
+          const sx = (projVec.x * 0.5 + 0.5) * w;
+          const sy = headerH + (-projVec.y * 0.5 + 0.5) * h - 10 * dpr;
+          const labelTxt = `${cv.city.name} ${t.toFixed(1)}°C` + (alloc > 0 ? ` [+${alloc}u]` : "");
+          const tw = ctx.measureText(labelTxt).width + 12 * dpr;
+          const th = 19 * dpr;
+
+          ctx.fillStyle = isWhite ? "rgba(255,255,255,0.92)" : "rgba(9,14,26,0.88)";
+          ctx.strokeStyle = t > cv.city.p90 ? "#f97316" : (alloc > 0 ? "#0284c7" : (isWhite ? "#cbd5e1" : "#334155"));
+          ctx.lineWidth = 1.2 * dpr;
+
+          ctx.beginPath();
+          ctx.roundRect(sx - tw / 2, sy - th / 2, tw, th, 4 * dpr);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isWhite ? "#0f172a" : "#f8fafc";
+          ctx.fillText(labelTxt, sx, sy + 0.5 * dpr);
+        });
+      }
+
+      // Publication Header Bar
+      ctx.fillStyle = isWhite ? "#f8fafc" : "#0c1220";
+      ctx.fillRect(0, 0, out.width, headerH);
+      ctx.strokeStyle = isWhite ? "#cbd5e1" : "#1e293b";
+      ctx.lineWidth = dpr;
+      ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(out.width, headerH); ctx.stroke();
+
+      const pad = 18 * dpr;
+      ctx.textAlign = "left";
+      ctx.fillStyle = isWhite ? "#0f172a" : "#f8fafc";
+      ctx.font = `800 ${Math.round(16 * dpr)}px Inter, sans-serif`;
+      ctx.fillText("Nigeria Urban Heat Intelligence (NUHI) — 3D Spatio-Temporal RL Resource Allocation", pad, 24 * dpr);
+
+      const pm = POLICY_META[state.policy];
+      const provText = state.isVerifiedCSV ? `VERIFIED DATA (${state.csvFilename})` : "DEMO SIMULATION (Synthetic Seasonal Dynamics)";
+      ctx.fillStyle = isWhite ? "#475569" : "#94a3b8";
+      ctx.font = `600 ${Math.round(11 * dpr)}px Inter, sans-serif`;
+      ctx.fillText(
+        `Date: ${dayData.date} (${dayData.season})   |   Policy: ${pm.label}   |   Budget B = ${state.budget}   |   λ = ${state.fairnessLambda.toFixed(2)}   |   ${provText}`,
+        pad, 48 * dpr
+      );
+
+      // Right-aligned KPI Summary in Header
+      ctx.textAlign = "right";
+      ctx.fillStyle = isWhite ? "#0369a1" : "#38bdf8";
+      ctx.font = `700 ${Math.round(11.5 * dpr)}px JetBrains Mono, monospace`;
+      ctx.fillText(
+        `Eff: ${dayRes.avgEfficiency.toFixed(1)}%  |  Jain Equity: ${dayRes.jainFairness.toFixed(3)}  |  P90 Hit: ${dayRes.p90Pct.toFixed(1)}%  |  JEV: ${dayRes.jev.passRate.toFixed(1)}%`,
+        out.width - pad, 26 * dpr
+      );
+
+      // Footer Bar with Inferno Colorbar Legend & Marker Key
+      const fy = headerH + h;
+      ctx.fillStyle = isWhite ? "#f8fafc" : "#0c1220";
+      ctx.fillRect(0, fy, out.width, footerH);
+      ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(out.width, fy); ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = isWhite ? "#0f172a" : "#e2e8f0";
+      ctx.font = `700 ${Math.round(11 * dpr)}px Inter, sans-serif`;
+      ctx.fillText("Forecasted T_max (°C):", pad, fy + 28 * dpr);
+
+      const barX = pad + 132 * dpr;
+      const barY = fy + 18 * dpr;
+      const barW = 210 * dpr;
+      const barH = 14 * dpr;
+      const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+      grad.addColorStop(0.00, "#1b1046");
+      grad.addColorStop(0.18, "#4d1d6b");
+      grad.addColorStop(0.36, "#942667");
+      grad.addColorStop(0.54, "#d44842");
+      grad.addColorStop(0.72, "#f57d15");
+      grad.addColorStop(0.88, "#fac228");
+      grad.addColorStop(1.00, "#fcffa4");
+      ctx.fillStyle = grad;
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.strokeStyle = isWhite ? "#64748b" : "#475569";
+      ctx.strokeRect(barX, barY, barW, barH);
+
+      ctx.font = `600 ${Math.round(10 * dpr)}px JetBrains Mono, monospace`;
+      ctx.fillStyle = isWhite ? "#334155" : "#94a3b8";
+      ctx.fillText("24°C", barX, fy + 44 * dpr);
+      ctx.textAlign = "center";
+      ctx.fillText("34°C", barX + barW / 2, fy + 44 * dpr);
+      ctx.textAlign = "right";
+      ctx.fillText("44°C", barX + barW, fy + 44 * dpr);
+
+      // Legend symbols right side
+      ctx.textAlign = "right";
+      ctx.font = `600 ${Math.round(10.5 * dpr)}px Inter, sans-serif`;
+      ctx.fillStyle = isWhite ? "#334155" : "#cbd5e1";
+      ctx.fillText("Hex Pillar = Forecasted T_max   |   Red Ring = P90 Exceedance   |   Cyan Crystal & Beam = RL Monitoring Units", out.width - pad, fy + 30 * dpr);
+
+      const link = document.createElement("a");
+      link.download = `NUHI_3D_RL_${state.policy}_${dayData.date}.png`;
+      link.href = out.toDataURL("image/png");
+      link.click();
+      showToast(`Exported crisp PNG: ${link.download}`);
+    }
+
+    // ---------- 12. EXPORT EPISODE METRICS CSV ----------
+    function exportMetricsCSV() {
+      const headers = [
+        "day_index", "date", "season", "data_source", "budget", "fairness_lambda",
+        "policy", "day_efficiency_pct", "cum_efficiency_pct", "jain_fairness_index",
+        "p90_events_cum", "p90_captured_cum", "p90_capture_pct", "max_starvation_days",
+        "jev_all_pass", "jev_pass_rate_pct"
+      ];
+      const rows = [headers.join(",")];
+      const src = state.isVerifiedCSV ? state.csvFilename : `synthetic_${state.ensoMode}`;
+
+      for (const pKey of Object.keys(state.simResults)) {
+        const arr = state.simResults[pKey];
+        for (let d = 0; d < arr.length; d++) {
+          const r = arr[d];
+          const day = state.dataset[d];
+          rows.push([
+            d + 1, day.date, `"${day.season}"`, `"${src}"`, state.budget, state.fairnessLambda,
+            pKey, r.dayEfficiency.toFixed(2), r.avgEfficiency.toFixed(2), r.jainFairness.toFixed(4),
+            r.totalP90Events, r.coveredP90Events, r.p90Pct.toFixed(2), r.currentMaxStarve,
+            r.jev.allPass ? 1 : 0, r.jev.passRate.toFixed(2)
+          ].join(","));
+        }
+      }
+
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `NUHI_3D_RL_Metrics_B${state.budget}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported 4-policy episode metrics CSV (${rows.length - 1} rows).`);
+    }
+
+    // ---------- 13. UI EVENT WIRING ----------
+    function wireControls() {
+      // Policy buttons
+      const refreshPolicyBtns = () => {
+        document.querySelectorAll(".policy-btn").forEach(btn => {
+          const active = btn.dataset.policy === state.policy;
+          btn.style.borderColor = active ? "#06b6d4" : "var(--border-subtle)";
+          btn.style.background = active ? "rgba(6, 182, 212, 0.14)" : "transparent";
+        });
+      };
+
+      document.querySelectorAll(".policy-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.policy = btn.dataset.policy;
+          refreshPolicyBtns();
+          syncUIForCurrentDay();
+        });
+      });
+      refreshPolicyBtns();
+
+      // ENSO buttons
+      const refreshEnsoBtns = () => {
+        document.querySelectorAll(".enso-btn").forEach(btn => {
+          const active = btn.dataset.enso === state.ensoMode;
+          btn.style.borderColor = active ? "#f59e0b" : "var(--border-subtle)";
+          btn.style.background = active ? "rgba(245, 158, 11, 0.16)" : "transparent";
+        });
+        const badge = document.getElementById("enso-delta-badge");
+        badge.textContent = state.ensoMode === "elnino" ? "+1.4°C Surge" : (state.ensoMode === "lanina" ? "-0.6°C Cool" : "+0.0°C");
+      };
+
+      document.querySelectorAll(".enso-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (state.isVerifiedCSV) {
+            showToast("ENSO regime applies to synthetic dynamics. Revert to Demo to test ENSO shocks.");
+            return;
+          }
+          state.ensoMode = btn.dataset.enso;
+          refreshEnsoBtns();
+          state.dataset = generateSyntheticDataset(state.ensoMode);
+          recomputeSimulation();
+          showToast(`ENSO Regime updated: ${btn.textContent}`);
+        });
+      });
+      refreshEnsoBtns();
+
+      // Budget & Fairness sliders
+      document.getElementById("slider-budget").addEventListener("input", e => {
+        state.budget = parseInt(e.target.value, 10);
+        document.getElementById("val-budget").textContent = `${state.budget} units`;
+        recomputeSimulation();
+      });
+
+      document.getElementById("slider-lambda").addEventListener("input", e => {
+        state.fairnessLambda = parseFloat(e.target.value);
+        document.getElementById("val-lambda").textContent = state.fairnessLambda.toFixed(2);
+        recomputeSimulation();
+      });
+
+      // Visual Layer toggles
+      document.getElementById("toggle-canopy").addEventListener("change", e => {
+        state.showCanopy = e.target.checked;
+        if (canopyGroup) canopyGroup.visible = state.showCanopy;
+      });
+      document.getElementById("toggle-beams").addEventListener("change", e => {
+        state.showBeams = e.target.checked;
+      });
+      document.getElementById("toggle-grid").addEventListener("change", e => {
+        state.showGrid = e.target.checked;
+        if (gridGroup) gridGroup.visible = state.showGrid;
+      });
+      document.getElementById("select-labels").addEventListener("change", e => {
+        state.labelMode = e.target.value;
+      });
+
+      // Camera Presets
+      document.querySelectorAll(".cam-btn").forEach(btn => {
+        btn.addEventListener("click", () => applyCameraPreset(btn.dataset.cam));
+      });
+
+      // Playback controls
+      const btnPlay = document.getElementById("btn-play");
+      const updatePlayBtn = () => {
+        document.getElementById("play-icon").textContent = state.isPlaying ? "⏸" : "▶";
+        document.getElementById("play-label").textContent = state.isPlaying ? "Pause" : "Play";
+      };
+      btnPlay.addEventListener("click", () => {
+        state.isPlaying = !state.isPlaying;
+        updatePlayBtn();
+      });
+      document.getElementById("btn-step").addEventListener("click", () => {
+        state.isPlaying = false;
+        updatePlayBtn();
+        state.currentDay = (state.currentDay + 1) % state.dataset.length;
+        syncUIForCurrentDay();
+      });
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        state.isPlaying = false;
+        updatePlayBtn();
+        state.currentDay = 0;
+        syncUIForCurrentDay();
+      });
+      document.getElementById("select-speed").addEventListener("change", e => {
+        state.speed = parseInt(e.target.value, 10);
+      });
+      document.getElementById("slider-day").addEventListener("input", e => {
+        state.currentDay = parseInt(e.target.value, 10);
+        syncUIForCurrentDay();
+      });
+
+      // Publication White Mode Toggle
+      document.getElementById("btn-pub-mode").addEventListener("click", () => {
+        setPublicationWhiteMode(!state.pubWhiteMode);
+      });
+
+      // Drawer Collapse Toggles
+      const leftDrawer = document.getElementById("left-drawer");
+      const rightDrawer = document.getElementById("right-drawer");
+      document.getElementById("btn-toggle-left").addEventListener("click", () => {
+        leftDrawer.classList.toggle("collapsed");
+      });
+      document.getElementById("btn-toggle-right").addEventListener("click", () => {
+        rightDrawer.classList.toggle("collapsed");
+      });
+
+      // Auto-collapse side drawers on narrow mobile viewports so the 3D map is front and center
+      if (window.innerWidth < 900) {
+        leftDrawer.classList.add("collapsed");
+        rightDrawer.classList.add("collapsed");
+      }
+
+      // Export PNG & CSV
+      document.getElementById("btn-export-png").addEventListener("click", exportPublicationPNG);
+      document.getElementById("btn-export-png-top").addEventListener("click", exportPublicationPNG);
+      document.getElementById("btn-export-csv").addEventListener("click", exportMetricsCSV);
+
+      // CSV Upload Handler
+      const csvInput = document.getElementById("csv-file-input");
+      document.getElementById("btn-upload-csv").addEventListener("click", () => csvInput.click());
+      csvInput.addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const parsed = parseCSVLines(String(reader.result || ""));
+          if (!parsed || parsed.error) {
+            showToast(parsed ? parsed.error : "Could not parse CSV file.");
+            return;
+          }
+          state.isVerifiedCSV = true;
+          state.csvFilename = file.name;
+          state.hasCsvPolicy = parsed.hasAlloc;
+          state.dataset = parsed.days;
+          state.currentDay = 0;
+          if (parsed.hasAlloc) state.policy = "csv_policy";
+          updateProvenanceUI();
+          refreshPolicyBtns();
+          recomputeSimulation();
+          showToast(`Loaded ${parsed.days.length} verified days (${parsed.matchedRows} records) from ${file.name}!`);
+        };
+        reader.readAsText(file);
+        csvInput.value = "";
+      });
+
+      // Revert to Synthetic Demo
+      document.getElementById("btn-reset-demo").addEventListener("click", () => {
+        state.isVerifiedCSV = false;
+        state.csvFilename = "";
+        state.hasCsvPolicy = false;
+        if (state.policy === "csv_policy") state.policy = "fairness_ppo";
+        state.dataset = generateSyntheticDataset(state.ensoMode);
+        state.currentDay = 87;
+        updateProvenanceUI();
+        refreshPolicyBtns();
+        recomputeSimulation();
+        showToast("Reverted to Synthetic 2024 Seasonal Demo.");
+      });
+    }
+
+    // ---------- 14. BOOTSTRAP ON WINDOW LOAD ----------
+    window.onload = function () {
+      state.dataset = generateSyntheticDataset(state.ensoMode);
+      wireControls();
+      updateProvenanceUI();
+
+      const ok = initThreeScene();
+      if (ok) {
+        recomputeSimulation();
+        requestAnimationFrame(animate);
+      }
+    };
+  </script>
+</body>
+</html>

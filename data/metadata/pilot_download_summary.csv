@@ -1,0 +1,15 @@
+city,status,records,grid_latitude,grid_longitude,elevation,file
+Lagos,SUCCESS,744,6.5,3.5,8.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\lagos.csv
+Ibadan,SUCCESS,744,7.5,4.0,228.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\ibadan.csv
+Abeokuta,SUCCESS,744,7.25,3.25,67.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\abeokuta.csv
+Osogbo,SUCCESS,744,7.75,4.5,300.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\osogbo.csv
+Ile-Ife,SUCCESS,744,7.5,4.5,292.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\ile-ife.csv
+Enugu,SUCCESS,744,6.5,7.5,155.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\enugu.csv
+Onitsha,SUCCESS,744,6.25,6.75,57.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\onitsha.csv
+Port Harcourt,SUCCESS,744,4.75,7.0,4.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\port_harcourt.csv
+Benin City,SUCCESS,744,6.25,5.5,83.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\benin_city.csv
+Abuja,SUCCESS,744,9.0,7.5,456.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\abuja.csv
+Jos,SUCCESS,744,10.0,8.75,1267.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\jos.csv
+Kano,SUCCESS,744,12.0,8.5,466.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\kano.csv
+Kaduna,SUCCESS,744,10.5,7.5,590.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\kaduna.csv
+Maiduguri,SUCCESS,744,11.75,13.25,322.0,C:\Users\Administrator\Desktop\Nigeria Urban Heat Intelligence project\nuhi\data\raw\era5_pilot\maiduguri.csv

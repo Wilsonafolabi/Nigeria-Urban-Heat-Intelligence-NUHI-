@@ -1,0 +1,4 @@
+split,rows,first_date,last_date,cities
+test,10234,2024-01-01,2025-12-31,14
+train,61362,2010-01-01,2021-12-31,14
+validation,10220,2022-01-01,2023-12-31,14

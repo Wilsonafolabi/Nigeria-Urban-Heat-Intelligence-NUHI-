@@ -1,0 +1,5 @@
+policy,days,pre_budget_violation_rate,post_budget_violation_rate,pre_city_cap_violation_rate,post_city_cap_violation_rate,pre_fairness_floor_violation_rate,post_fairness_floor_violation_rate,intervention_rate,mean_l1_allocation_drift,total_l1_allocation_drift,intervention_days
+PPO_fairness_aware,731,0.0,0.0,0.1545827633378933,0.0,0.2188782489740082,0.015047879616963064,0.35841313269493846,1.59781121751026,1168,262
+PPO_original,731,0.0,0.0,0.10533515731874145,0.0,0.2476060191518468,0.013679890560875513,0.33515731874145005,1.8850889192886457,1378,245
+forecast_risk_heuristic,731,0.0,0.0,0.0,0.0,0.10533515731874145,0.0,0.10533515731874145,0.47606019151846785,348,77
+uniform,731,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0

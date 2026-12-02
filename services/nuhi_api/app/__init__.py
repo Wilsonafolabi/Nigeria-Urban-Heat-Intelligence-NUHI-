@@ -1,0 +1,1 @@
+﻿"""NUHI FastAPI application."""

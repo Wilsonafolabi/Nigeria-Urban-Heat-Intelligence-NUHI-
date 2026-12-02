@@ -1,0 +1,3 @@
+target,best_month,best_month_MAE,worst_month,worst_month_MAE
+mean,February,0.4003943960376569,June,0.6833827046120573
+max,December,0.6488069479281465,June,1.2578813482534463

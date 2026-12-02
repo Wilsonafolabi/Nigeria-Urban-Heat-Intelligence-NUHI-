@@ -1,0 +1,8 @@
+{
+  "budget_constraints_pass": true,
+  "city_cap_constraints_pass": true,
+  "remaining_daily_fairness_violations": 21,
+  "cities_meeting_period_floor": 56,
+  "total_city_policy_pairs": 56,
+  "intervention_days": 584
+}

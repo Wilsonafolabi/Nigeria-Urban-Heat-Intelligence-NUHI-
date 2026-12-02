@@ -1,0 +1,17 @@
+{
+  "package": "NUHI consolidated research results",
+  "forecast_validation_period": "2022-01-01 to 2023-12-31",
+  "final_held_out_test_period": "2024-01-01 to 2025-12-31",
+  "test_days": 731,
+  "test_rows": 10234,
+  "cities": 14,
+  "daily_simulated_monitoring_budget": 7,
+  "test_used_for_model_selection": false,
+  "moving_block_bootstrap_replicates": 5000,
+  "block_lengths_days": [
+    7,
+    14,
+    30
+  ],
+  "important_qualification": "Fairness-aware PPO confidence intervals versus the heuristic cross zero at 14- and 30-day block lengths."
+}

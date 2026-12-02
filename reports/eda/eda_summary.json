@@ -1,0 +1,61 @@
+{
+  "dataset": {
+    "rows": 81816,
+    "columns": 94,
+    "city_count": 14,
+    "cities": [
+      "abeokuta",
+      "abuja",
+      "benin_city",
+      "enugu",
+      "ibadan",
+      "ile_ife",
+      "jos",
+      "kaduna",
+      "kano",
+      "lagos",
+      "maiduguri",
+      "onitsha",
+      "osogbo",
+      "port_harcourt"
+    ],
+    "zones": [
+      "NC",
+      "NE",
+      "NW",
+      "SE",
+      "SS",
+      "SW"
+    ],
+    "date_start": "2010-01-01",
+    "date_end": "2025-12-31",
+    "duplicate_city_dates": 0,
+    "missing_dates": 0
+  },
+  "detected_columns": {
+    "date": "date",
+    "city": "city_key",
+    "region": "region",
+    "daily_mean_temperature": "temperature_2m_mean",
+    "daily_max_temperature": "temperature_2m_max",
+    "next_day_mean_target": "target_temperature_2m_mean_next_day",
+    "next_day_max_target": "target_temperature_2m_max_next_day",
+    "ONI": "oni_c",
+    "humidity": "relative_humidity_2m_mean",
+    "dew_point": "dew_point_2m_mean",
+    "precipitation": "precipitation_sum",
+    "wind_speed": "wind_speed_10m_mean",
+    "shortwave_radiation": "shortwave_radiation_mean",
+    "pressure": "pressure_msl_mean"
+  },
+  "split_rows": {
+    "test": 10234,
+    "train": 61362,
+    "validation": 10220
+  },
+  "target_missing": {
+    "target_temperature_2m_mean_next_day": 14,
+    "target_temperature_2m_max_next_day": 14
+  },
+  "output_directory": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\eda"
+}

@@ -1,0 +1,57 @@
+{
+  "protocol_version": "aligned_v2_notebook11_equivalent",
+  "training_data": "2015-2021 OOS forecasts using forecast_date",
+  "validation_data": "2022-2023 using forecast_date",
+  "training_target_dates": [
+    "2015-01-02",
+    "2021-12-31"
+  ],
+  "validation_target_dates": [
+    "2022-01-01",
+    "2023-12-31"
+  ],
+  "test_data_loaded": false,
+  "seeds": [
+    7,
+    21,
+    42,
+    84,
+    123
+  ],
+  "timesteps_per_new_seed": 150000,
+  "seed42_checkpoint": "C:\\Users\\Administrator\\Desktop\\Nigeria Urban Heat Intelligence project\\nuhi\\reports\\rl\\models\\ppo_heat_monitoring.zip",
+  "seed42_checkpoint_reused": true,
+  "new_seed_checkpoint_suffix": "_aligned_v2",
+  "observation_layout": "five interleaved features per city, matching Notebook 11",
+  "reward": "sum(actual_risk * coverage) / sum(actual_risk)",
+  "budget_transfer": [
+    5,
+    7,
+    10
+  ],
+  "reward_sensitivity": {
+    "margins_C": [
+      2,
+      3,
+      4
+    ],
+    "risk_spans_C": [
+      5,
+      6,
+      7
+    ],
+    "saturation_scales": [
+      1,
+      1.5,
+      2.5
+    ],
+    "posthoc_rescoring": true
+  },
+  "ppo_seed_mean_validation_reward": 0.32519478288987685,
+  "ppo_seed_std_validation_reward": 0.01547778996110492,
+  "heuristic_validation_reward": 0.2760333412292627,
+  "seeds_beating_heuristic": 5,
+  "reward_configs_ppo_beats_heuristic": 21,
+  "reward_config_count": 27,
+  "simulation_budget_is_assumption": true
+}

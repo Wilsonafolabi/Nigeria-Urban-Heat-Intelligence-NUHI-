@@ -1,0 +1,16 @@
+{
+  "train": [
+    "2010-01-01",
+    "2021-12-31"
+  ],
+  "validation": [
+    "2022-01-01",
+    "2023-12-31"
+  ],
+  "test": [
+    "2024-01-01",
+    "2025-12-31"
+  ],
+  "method": "Chronological date-based split; no random shuffling",
+  "note": "Use training data only to fit preprocessing, thresholds and models."
+}
