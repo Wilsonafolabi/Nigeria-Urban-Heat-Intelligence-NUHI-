@@ -1,0 +1,25 @@
+Agro_Ecological_Zone,Season,Rows,Model,MAE_C,RMSE_C,P90_Alert_F1
+Guinea Savanna & Plateau (Central),Dry / Harmattan (Nov-Mar),906,Persistence (24h Lag),0.7838,1.016,0.8393
+Guinea Savanna & Plateau (Central),Dry / Harmattan (Nov-Mar),906,LightGBM (No-ONI Corrected),0.753,0.9709,0.8431
+Guinea Savanna & Plateau (Central),Dry / Harmattan (Nov-Mar),906,PyTorch LSTM (2010-2021 Refit),0.7138,0.9296,0.8421
+Guinea Savanna & Plateau (Central),Dry / Harmattan (Nov-Mar),906,50/50 LightGBM + LSTM Ensemble,0.718,0.9303,0.8493
+Guinea Savanna & Plateau (Central),Wet / Monsoon (Apr-Oct),1284,Persistence (24h Lag),1.4773,1.9194,0.7419
+Guinea Savanna & Plateau (Central),Wet / Monsoon (Apr-Oct),1284,LightGBM (No-ONI Corrected),1.1428,1.4741,0.7869
+Guinea Savanna & Plateau (Central),Wet / Monsoon (Apr-Oct),1284,PyTorch LSTM (2010-2021 Refit),1.1321,1.4564,0.7719
+Guinea Savanna & Plateau (Central),Wet / Monsoon (Apr-Oct),1284,50/50 LightGBM + LSTM Ensemble,1.1246,1.4471,0.7905
+Sahel / Sudan Savanna (North),Dry / Harmattan (Nov-Mar),604,Persistence (24h Lag),0.9296,1.2616,0.7358
+Sahel / Sudan Savanna (North),Dry / Harmattan (Nov-Mar),604,LightGBM (No-ONI Corrected),0.8337,1.1004,0.6882
+Sahel / Sudan Savanna (North),Dry / Harmattan (Nov-Mar),604,PyTorch LSTM (2010-2021 Refit),0.8137,1.1051,0.6739
+Sahel / Sudan Savanna (North),Dry / Harmattan (Nov-Mar),604,50/50 LightGBM + LSTM Ensemble,0.794,1.0658,0.6739
+Sahel / Sudan Savanna (North),Wet / Monsoon (Apr-Oct),856,Persistence (24h Lag),1.6312,2.1845,0.775
+Sahel / Sudan Savanna (North),Wet / Monsoon (Apr-Oct),856,LightGBM (No-ONI Corrected),1.2822,1.7011,0.8063
+Sahel / Sudan Savanna (North),Wet / Monsoon (Apr-Oct),856,PyTorch LSTM (2010-2021 Refit),1.2425,1.6529,0.8025
+Sahel / Sudan Savanna (North),Wet / Monsoon (Apr-Oct),856,50/50 LightGBM + LSTM Ensemble,1.2472,1.6609,0.8113
+Tropical Rainforest & Coastal (South),Dry / Harmattan (Nov-Mar),2718,Persistence (24h Lag),0.9078,1.2189,0.7235
+Tropical Rainforest & Coastal (South),Dry / Harmattan (Nov-Mar),2718,LightGBM (No-ONI Corrected),0.752,0.9911,0.7361
+Tropical Rainforest & Coastal (South),Dry / Harmattan (Nov-Mar),2718,PyTorch LSTM (2010-2021 Refit),0.7486,0.9881,0.7481
+Tropical Rainforest & Coastal (South),Dry / Harmattan (Nov-Mar),2718,50/50 LightGBM + LSTM Ensemble,0.7314,0.9678,0.7478
+Tropical Rainforest & Coastal (South),Wet / Monsoon (Apr-Oct),3852,Persistence (24h Lag),1.4432,1.9451,0.3659
+Tropical Rainforest & Coastal (South),Wet / Monsoon (Apr-Oct),3852,LightGBM (No-ONI Corrected),1.0789,1.4047,0.2111
+Tropical Rainforest & Coastal (South),Wet / Monsoon (Apr-Oct),3852,PyTorch LSTM (2010-2021 Refit),1.0682,1.4063,0.199
+Tropical Rainforest & Coastal (South),Wet / Monsoon (Apr-Oct),3852,50/50 LightGBM + LSTM Ensemble,1.0592,1.3883,0.2268

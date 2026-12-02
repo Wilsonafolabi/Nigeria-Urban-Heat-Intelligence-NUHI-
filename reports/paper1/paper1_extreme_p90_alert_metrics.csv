@@ -1,0 +1,5 @@
+Model,Extreme_Days,Tail_MAE_C,Tail_RMSE_C,Precision,Recall_HitRate,F1_Score,False_Alarm_Ratio,CSI_ThreatScore
+Persistence (24h Lag),1979,0.9418,1.2333,0.7146,0.716,0.7153,0.2854,0.5568
+LightGBM (No-ONI Corrected),1979,0.9175,1.1653,0.8141,0.664,0.7314,0.1859,0.5766
+PyTorch LSTM (2010-2021 Refit),1979,0.8767,1.1458,0.7828,0.6973,0.7376,0.2172,0.5843
+50/50 LightGBM + LSTM Ensemble,1979,0.8822,1.1355,0.8024,0.6892,0.7415,0.1976,0.5892

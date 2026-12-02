@@ -1,0 +1,15 @@
+City,Zone,Train_P90_Thresh_C,Test_P90_Days,LGBM_RMSE_C,LSTM_RMSE_C,Ensemble_MAE_C,Ensemble_RMSE_C,Ensemble_P90_F1
+abeokuta,Tropical Rainforest & Coastal (South),35.8,161,1.1715,1.1463,0.8557,1.14,0.7285
+abuja,Guinea Savanna & Plateau (Central),35.85,150,1.2449,1.2432,0.9377,1.2231,0.7388
+benin_city,Tropical Rainforest & Coastal (South),33.8,119,1.2023,1.2103,0.907,1.1864,0.7586
+enugu,Tropical Rainforest & Coastal (South),36.6,126,1.4683,1.4979,1.0947,1.4618,0.6296
+ibadan,Tropical Rainforest & Coastal (South),35.3,146,1.2042,1.2,0.8939,1.1842,0.7483
+ile_ife,Tropical Rainforest & Coastal (South),35.2,160,1.3139,1.2949,0.9811,1.2886,0.777
+jos,Guinea Savanna & Plateau (Central),31.2,141,1.3041,1.2651,0.9612,1.2682,0.9053
+kaduna,Guinea Savanna & Plateau (Central),35.8,129,1.3197,1.2874,0.9703,1.2857,0.8346
+kano,Sahel / Sudan Savanna (North),38.85,116,1.5079,1.4774,1.0796,1.4718,0.8106
+lagos,Tropical Rainforest & Coastal (South),30.9,208,0.695,0.7033,0.5359,0.6843,0.7005
+maiduguri,Sahel / Sudan Savanna (North),40.1,97,1.4564,1.4253,1.0399,1.4172,0.7432
+onitsha,Tropical Rainforest & Coastal (South),36.6,131,1.5278,1.5032,1.1479,1.4959,0.5974
+osogbo,Tropical Rainforest & Coastal (South),35.6,164,1.3482,1.3447,1.0115,1.3284,0.7075
+port_harcourt,Tropical Rainforest & Coastal (South),33.3,131,1.1336,1.1702,0.8845,1.1313,0.6753
