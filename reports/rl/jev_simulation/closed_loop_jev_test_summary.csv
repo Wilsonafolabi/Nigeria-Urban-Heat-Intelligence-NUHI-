@@ -1,0 +1,5 @@
+policy,jev_shield,days,mean_r_base,std_r_base,median_r_base,mean_gini,post_cap_viol_rate,post_floor_viol_rate,intervention_rate,mean_l1_drift,min_city_units,max_city_units
+PPO_fairness_aware,False,731,0.2918,0.2132,0.2894,0.6608,0.1477,0.0,0.0,0.0,4,915
+PPO_fairness_aware,True,731,0.2744,0.2046,0.2773,0.6313,0.0,0.015,0.3543,1.6142,182,698
+PPO_original,False,731,0.284,0.207,0.2891,0.6604,0.1012,0.0,0.0,0.0,0,963
+PPO_original,True,731,0.2576,0.1961,0.2691,0.631,0.0,0.0137,0.3283,1.8741,182,719
