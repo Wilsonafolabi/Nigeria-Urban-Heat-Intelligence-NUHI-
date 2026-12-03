@@ -782,3 +782,243 @@ def database_health():
             "status": "disconnected",
             "database_ready": False,
         }
+
+
+# === NUHI GOVERNED AGENT ENDPOINTS ===
+import os
+from typing import Literal
+from .agent_service import AgentRunRequest, AgentService, WhatIfScenario
+from .database import (
+    load_pipeline_run_bundle,
+    save_agent_run,
+    list_agent_runs,
+)
+
+
+def _deterministic_budget_allocator(
+    forecasts: list[dict],
+    total_units: int,
+) -> dict:
+    budget = max(0, int(total_units))
+    scored = []
+    for item in forecasts:
+        pred_max = float(item["predicted_max"])
+        threshold = item.get("risk_threshold")
+        base_risk = float(item.get("forecast_risk") or 0.0)
+        if threshold is not None:
+            excess = pred_max - float(threshold)
+            risk = max(0.0, min(1.0, 0.5 + excess / 10.0)) if excess >= 0 else max(0.0, min(0.49, base_risk))
+            is_high = pred_max >= float(threshold)
+        else:
+            risk = base_risk
+            is_high = risk >= 0.5
+        scored.append((item["city_key"], round(risk, 4), is_high, pred_max))
+
+    scored.sort(key=lambda row: (-int(row[2]), -row[1], -row[3], row[0]))
+    alloc = {row[0]: 0 for row in scored}
+
+    remaining = budget
+    # Pass 1: prioritize 1 unit to each high-risk city for fairness
+    for city_key, _, is_high, _ in scored:
+        if remaining <= 0 or not is_high:
+            break
+        alloc[city_key] += 1
+        remaining -= 1
+
+    # Pass 2: distribute remaining units round-robin by highest risk
+    idx = 0
+    while remaining > 0 and scored:
+        city_key = scored[idx % len(scored)][0]
+        alloc[city_key] += 1
+        remaining -= 1
+        idx += 1
+
+    high_risk_count = sum(1 for _, _, is_high, _ in scored if is_high)
+    unserved_high_risk = sum(
+        1 for city_key, _, is_high, _ in scored if is_high and alloc[city_key] == 0
+    )
+
+    return {
+        "total_units": budget,
+        "high_risk_city_count": high_risk_count,
+        "unserved_high_risk_count": unserved_high_risk,
+        "fairness_penalty": float(unserved_high_risk),
+        "optimizer_used": "deterministic_budget_reallocator",
+        "city_allocations": [
+            {
+                "city_key": city_key,
+                "allocated_units": alloc[city_key],
+                "forecast_risk": risk,
+            }
+            for city_key, risk, _, _ in sorted(scored, key=lambda r: r[0])
+        ],
+    }
+
+
+def _run_what_if_optimizer(
+    forecasts: list[dict],
+    total_units: int | None,
+) -> dict:
+    budget = 7 if total_units is None else int(total_units)
+    city_set = {item["city_key"] for item in forecasts}
+
+    if (
+        budget == 7
+        and allocation_service.model is not None
+        and len(forecasts) == 14
+        and city_set == set(EXPECTED_CITIES)
+    ):
+        ppo_inputs = [
+            {
+                "city_key": item["city_key"],
+                "predicted_mean": float(item["predicted_mean"]),
+                "predicted_max": float(item["predicted_max"]),
+            }
+            for item in forecasts
+        ]
+        res = allocation_service.optimize(forecasts=ppo_inputs, previous=None)
+        return {
+            "total_units": int(res["total_units"]),
+            "high_risk_city_count": int(res["high_risk_cities"]),
+            "unserved_high_risk_count": int(res["high_risk_unserved"]),
+            "fairness_penalty": float(res["fairness_penalty"]),
+            "optimizer_used": "ppo_heat_monitoring_fairness_aware",
+            "city_allocations": [
+                {
+                    "city_key": row["city_key"],
+                    "allocated_units": int(row["allocated_units"]),
+                    "forecast_risk": float(row["forecast_risk"]),
+                }
+                for row in res["allocation"]
+            ],
+        }
+
+    return _deterministic_budget_allocator(forecasts, budget)
+
+
+agent_service = AgentService(
+    run_loader=load_pipeline_run_bundle,
+    what_if_optimizer=_run_what_if_optimizer,
+)
+
+
+def _resolve_llm_mode(requested: str) -> str:
+    if requested == "auto":
+        return "groq" if os.getenv("GROQ_API_KEY") else "offline"
+    return requested
+
+
+class AgentBriefingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pipeline_run_id: int = Field(ge=1)
+    llm_mode: Literal["auto", "offline", "groq"] = "auto"
+    max_retries: int = Field(default=2, ge=0, le=3)
+    persist: bool = True
+
+
+class AgentWhatIfRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    pipeline_run_id: int = Field(ge=1)
+    total_units: int | None = Field(default=None, ge=0, le=50)
+    city_temp_deltas: dict[str, float] = Field(default_factory=dict)
+    llm_mode: Literal["auto", "offline", "groq"] = "auto"
+    max_retries: int = Field(default=2, ge=0, le=3)
+    persist: bool = True
+
+
+@app.post("/api/v1/agent/briefing")
+def run_agent_briefing(request: AgentBriefingRequest):
+    if agent_service.run_loader(request.pipeline_run_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {request.pipeline_run_id} was not found.",
+        )
+
+    result = agent_service.run(
+        AgentRunRequest(
+            pipeline_run_id=request.pipeline_run_id,
+            mode="briefing",
+            llm_mode=_resolve_llm_mode(request.llm_mode),
+            max_retries=request.max_retries,
+        )
+    )
+
+    agent_run_id = None
+    persistence_status = "skipped"
+    if request.persist:
+        try:
+            agent_run_id = save_agent_run(
+                pipeline_run_id=request.pipeline_run_id,
+                result=result,
+                scenario=None,
+            )
+            persistence_status = "saved"
+        except Exception:
+            persistence_status = "persistence_error"
+
+    return {
+        **result,
+        "agent_run_id": agent_run_id,
+        "persistence_status": persistence_status,
+    }
+
+
+@app.post("/api/v1/agent/what-if")
+def run_agent_what_if(request: AgentWhatIfRequest):
+    if agent_service.run_loader(request.pipeline_run_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {request.pipeline_run_id} was not found.",
+        )
+
+    scenario = WhatIfScenario(
+        total_units=request.total_units,
+        city_temp_deltas=request.city_temp_deltas,
+    )
+    result = agent_service.run(
+        AgentRunRequest(
+            pipeline_run_id=request.pipeline_run_id,
+            mode="what_if",
+            scenario=scenario,
+            llm_mode=_resolve_llm_mode(request.llm_mode),
+            max_retries=request.max_retries,
+        )
+    )
+
+    scenario_dict = {
+        "total_units": request.total_units,
+        "city_temp_deltas": request.city_temp_deltas,
+    }
+    agent_run_id = None
+    persistence_status = "skipped"
+    if request.persist:
+        try:
+            agent_run_id = save_agent_run(
+                pipeline_run_id=request.pipeline_run_id,
+                result=result,
+                scenario=scenario_dict,
+            )
+            persistence_status = "saved"
+        except Exception:
+            persistence_status = "persistence_error"
+
+    return {
+        **result,
+        "agent_run_id": agent_run_id,
+        "persistence_status": persistence_status,
+    }
+
+
+@app.get("/api/v1/agent/runs/{pipeline_run_id}")
+def get_agent_runs(
+    pipeline_run_id: int,
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    runs = list_agent_runs(pipeline_run_id=pipeline_run_id, limit=limit)
+    return {
+        "pipeline_run_id": pipeline_run_id,
+        "count": len(runs),
+        "runs": runs,
+    }

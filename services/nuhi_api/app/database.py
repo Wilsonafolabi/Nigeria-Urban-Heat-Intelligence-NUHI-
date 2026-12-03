@@ -6,6 +6,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -332,3 +333,189 @@ def save_jev_evaluation(*, pipeline_run_id: int, evaluation: dict) -> int:
         session.add(record)
         session.flush()
         return record.id
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pipeline_run_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    mode: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    jev_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    llm_mode: Mapped[str] = mapped_column(String(30), nullable=False)
+    model_used: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    narrative: Mapped[str | None] = mapped_column(Text, nullable=True)
+    grounding_pass: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    numeric_faithfulness_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    fallback_triggered: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ungrounded_numbers: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    what_if_scenario: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    what_if_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    gate_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    audit_payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+def load_pipeline_run_bundle(pipeline_run_id: int) -> dict | None:
+    with SessionLocal() as session:
+        run = (
+            session.query(PipelineRun)
+            .filter(PipelineRun.id == pipeline_run_id)
+            .first()
+        )
+        if run is None:
+            return None
+
+        forecasts = (
+            session.query(CityForecast)
+            .filter(CityForecast.pipeline_run_id == pipeline_run_id)
+            .order_by(CityForecast.city_key)
+            .all()
+        )
+        decision = (
+            session.query(AllocationDecision)
+            .filter(AllocationDecision.pipeline_run_id == pipeline_run_id)
+            .first()
+        )
+        allocations = []
+        if decision is not None:
+            allocations = (
+                session.query(CityAllocation)
+                .filter(CityAllocation.allocation_decision_id == decision.id)
+                .order_by(CityAllocation.city_key)
+                .all()
+            )
+        latest_jev = (
+            session.query(JevEvaluation)
+            .filter(JevEvaluation.pipeline_run_id == pipeline_run_id)
+            .order_by(JevEvaluation.id.desc())
+            .first()
+        )
+
+        return {
+            "pipeline_run_id": run.id,
+            "origin_date": run.origin_date.isoformat(),
+            "forecast_date": run.forecast_date.isoformat(),
+            "city_count": run.city_count,
+            "total_units": run.total_units,
+            "forecasts": [
+                {
+                    "city_key": item.city_key,
+                    "predicted_mean": item.predicted_mean,
+                    "predicted_max": item.predicted_max,
+                    "forecast_risk": item.forecast_risk,
+                    "risk_threshold": item.risk_threshold,
+                }
+                for item in forecasts
+            ],
+            "allocation": (
+                {
+                    "total_units": decision.total_units,
+                    "high_risk_city_count": decision.high_risk_city_count,
+                    "unserved_high_risk_count": decision.unserved_high_risk_count,
+                    "fairness_penalty": decision.fairness_penalty,
+                    "city_allocations": [
+                        {
+                            "city_key": item.city_key,
+                            "allocated_units": item.allocated_units,
+                            "forecast_risk": item.forecast_risk,
+                        }
+                        for item in allocations
+                    ],
+                }
+                if decision is not None
+                else None
+            ),
+            "jev_evaluation": (
+                {
+                    "id": latest_jev.id,
+                    "api_status": latest_jev.api_status,
+                    "http_status": latest_jev.http_status,
+                    "model_id": latest_jev.model_id,
+                    "evaluation_mode": latest_jev.evaluation_mode,
+                    "verification_summary": latest_jev.verification_summary,
+                    "structured_output": latest_jev.structured_output,
+                    "per_question_judgments": latest_jev.per_question_judgments,
+                    "failure_details": latest_jev.failure_details,
+                }
+                if latest_jev is not None
+                else None
+            ),
+        }
+
+
+def save_agent_run(
+    *,
+    pipeline_run_id: int,
+    result: dict,
+    scenario: dict | None = None,
+) -> int:
+    AgentRun.__table__.create(bind=engine, checkfirst=True)
+
+    with SessionLocal.begin() as session:
+        record = AgentRun(
+            pipeline_run_id=pipeline_run_id,
+            mode=str(result.get("mode") or ("what_if" if scenario else "briefing")),
+            status=str(result.get("status", "unknown")),
+            jev_verified=bool(result.get("jev_verified", False)),
+            llm_mode=str(result.get("llm_mode", "offline")),
+            model_used=result.get("model_used"),
+            narrative=result.get("narrative"),
+            grounding_pass=bool(result.get("grounding_pass", False)),
+            numeric_faithfulness_score=result.get("numeric_faithfulness_score"),
+            retry_count=int(result.get("retry_count") or 0),
+            fallback_triggered=bool(result.get("fallback_triggered", False)),
+            ungrounded_numbers=result.get("ungrounded_numbers"),
+            what_if_scenario=scenario,
+            what_if_result=result.get("what_if_result"),
+            gate_error=result.get("gate_error"),
+            audit_payload=result,
+        )
+        session.add(record)
+        session.flush()
+        return record.id
+
+
+def list_agent_runs(*, pipeline_run_id: int, limit: int = 20) -> list[dict]:
+    AgentRun.__table__.create(bind=engine, checkfirst=True)
+
+    with SessionLocal() as session:
+        rows = (
+            session.query(AgentRun)
+            .filter(AgentRun.pipeline_run_id == pipeline_run_id)
+            .order_by(AgentRun.created_at.desc(), AgentRun.id.desc())
+            .limit(limit)
+            .all()
+        )
+        return [
+            {
+                "id": row.id,
+                "pipeline_run_id": row.pipeline_run_id,
+                "mode": row.mode,
+                "status": row.status,
+                "jev_verified": row.jev_verified,
+                "llm_mode": row.llm_mode,
+                "model_used": row.model_used,
+                "narrative": row.narrative,
+                "grounding_pass": row.grounding_pass,
+                "numeric_faithfulness_score": row.numeric_faithfulness_score,
+                "retry_count": row.retry_count,
+                "fallback_triggered": row.fallback_triggered,
+                "ungrounded_numbers": row.ungrounded_numbers,
+                "what_if_scenario": row.what_if_scenario,
+                "what_if_result": row.what_if_result,
+                "gate_error": row.gate_error,
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in rows
+        ]
