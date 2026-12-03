@@ -14,8 +14,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 DEFAULT_GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-LIST_PREFIX_RE = re.compile(r"(?m)^\s*\d+\.\s+")
+UNICODE_DASH_RE = re.compile(r"[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]")
+ISO_DATE_RE = re.compile(r"\b\d{4}[-/]\d{2}[-/]\d{2}\b")
+MONTH_NAME_PATTERN = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
+    r"Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+)
+WRITTEN_DATE_RE = re.compile(
+    rf"\b(?:{MONTH_NAME_PATTERN}\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?|"
+    rf"\d{{1,2}}(?:st|nd|rd|th)?\s+{MONTH_NAME_PATTERN}(?:,?\s+\d{{4}})?)\b",
+    re.IGNORECASE,
+)
+LIST_PREFIX_RE = re.compile(r"(?m)^\s*\d+[.)]\s+")
 NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_.])-?\d+(?:\.\d+)?(?![0-9]|\.\d)")
 
 
@@ -114,9 +124,11 @@ def _collect_allowed_numbers(
             allowed.add(abs(fval))
             allowed.add(round(fval, 1))
             allowed.add(round(fval, 2))
+            allowed.add(round(fval, 3))
 
     add_num(run_snapshot.get("pipeline_run_id") or run_snapshot.get("id"))
     add_num(run_snapshot.get("city_count"))
+    add_num(len(run_snapshot.get("forecasts", [])))
     add_num(run_snapshot.get("total_units"))
 
     for fc in run_snapshot.get("forecasts", []):
@@ -159,7 +171,12 @@ def evaluate_numeric_grounding(
     tolerance: float = 0.05,
 ) -> tuple[bool, float, list[str]]:
     """Checks every numeric literal in text against the ground-truth set."""
-    cleaned = ISO_DATE_RE.sub(" ", text)
+    if not text or not text.strip():
+        return False, 0.0, ["<empty_narrative>"]
+
+    cleaned = UNICODE_DASH_RE.sub("-", text)
+    cleaned = ISO_DATE_RE.sub(" ", cleaned)
+    cleaned = WRITTEN_DATE_RE.sub(" ", cleaned)
     cleaned = LIST_PREFIX_RE.sub("", cleaned)
     matches = NUMBER_RE.findall(cleaned)
     if not matches:
@@ -291,13 +308,19 @@ class AgentService:
         if not api_key:
             raise RuntimeError("GROQ_API_KEY is not set.")
 
-        llm = ChatGroq(
-            model=self.groq_model,
-            api_key=api_key,
-            temperature=0.0,
-            max_tokens=700,
-            timeout=25.0,
-        )
+        groq_kwargs: dict[str, Any] = {
+            "model": self.groq_model,
+            "api_key": api_key,
+            "temperature": 0.0,
+            "max_tokens": 2048,
+            "timeout": 40.0,
+        }
+        if "gpt-oss" in self.groq_model.lower() and "reasoning_effort" in getattr(
+            ChatGroq, "model_fields", {}
+        ):
+            groq_kwargs["reasoning_effort"] = "low"
+
+        llm = ChatGroq(**groq_kwargs)
         response = llm.invoke(
             [
                 ("system", system_prompt),
@@ -405,23 +428,109 @@ class AgentService:
                 "model_used": "deterministic-template-v1",
             }
 
-        system_prompt = (
-            "You are the NUHI (Nigeria Urban Heat Intelligence) Operational Briefing Agent. "
-            "Write a concise, decision-ready executive heat advisory for Nigerian emergency planners. "
-            "STRICT RULE: Use ONLY exact numbers present in the verified JSON payload below. "
-            "Never estimate, round differently, invent percentages, or alter unit allocations."
-        )
+        def _r(val: Any, ndigits: int) -> Any:
+            return round(float(val), ndigits) if isinstance(val, (int, float)) and not isinstance(val, bool) else val
+
+        if state.get("mode") == "what_if" and what_if:
+            system_prompt = (
+                "You are the NUHI (Nigeria Urban Heat Intelligence) Counterfactual Planning Agent. "
+                "Write a concise (150-220 words) operational what-if reallocation summary for Nigerian emergency planners. "
+                "Lead IMMEDIATELY with the counterfactual scenario parameters (new total_units and any temperature shocks) "
+                "and list every city whose unit allocation changed (baseline_units -> scenario_units and delta_units), "
+                "followed by high-risk and unserved city counts. "
+                "STRICT RULES: "
+                "1) Use ONLY exact numbers present in the verified JSON payload below. "
+                "2) Format temperatures to 1 decimal place and risk/fairness scores to 3 decimal places. "
+                "3) Never invent percentages or alter unit counts. "
+                "4) Format dates with standard ASCII hyphens (YYYY-MM-DD)."
+            )
+        else:
+            system_prompt = (
+                "You are the NUHI (Nigeria Urban Heat Intelligence) Operational Briefing Agent. "
+                "Write a concise (150-220 words), decision-ready executive heat advisory for Nigerian emergency planners. "
+                "STRICT RULES: "
+                "1) Use ONLY exact numbers present in the verified JSON payload below. "
+                "2) Format temperatures to 1 decimal place and risk/fairness scores to 3 decimal places. "
+                "3) Never estimate, invent percentages, or alter unit allocations. "
+                "4) Format dates with standard ASCII hyphens (YYYY-MM-DD)."
+            )
+
+        raw_alloc = snapshot.get("allocation") or {}
+        compact_alloc = {
+            "total_units": raw_alloc.get("total_units"),
+            "high_risk_city_count": raw_alloc.get("high_risk_city_count"),
+            "unserved_high_risk_count": raw_alloc.get("unserved_high_risk_count"),
+            "fairness_penalty": _r(raw_alloc.get("fairness_penalty"), 3),
+            "city_allocations": [
+                {
+                    "city_key": ca.get("city_key"),
+                    "allocated_units": ca.get("allocated_units"),
+                    "forecast_risk": _r(ca.get("forecast_risk"), 3),
+                }
+                for ca in raw_alloc.get("city_allocations", [])
+            ],
+        }
+        compact_run = {
+            "pipeline_run_id": snapshot.get("pipeline_run_id") or snapshot.get("id"),
+            "origin_date": snapshot.get("origin_date"),
+            "forecast_date": snapshot.get("forecast_date"),
+            "city_count": snapshot.get("city_count") or len(snapshot.get("forecasts", [])),
+            "total_units": snapshot.get("total_units"),
+            "allocation": compact_alloc,
+            "forecasts": [
+                {
+                    "city_key": fc.get("city_key"),
+                    "predicted_max": _r(fc.get("predicted_max"), 1),
+                    "predicted_mean": _r(fc.get("predicted_mean"), 1),
+                    "risk_threshold": _r(fc.get("risk_threshold"), 1),
+                    "forecast_risk": _r(fc.get("forecast_risk"), 3),
+                }
+                for fc in snapshot.get("forecasts", [])
+            ],
+        }
+        def _city_label(ck: str | None) -> str:
+            if not ck:
+                return ""
+            return "Ile-Ife" if ck == "ile_ife" else " ".join(p.capitalize() for p in str(ck).split("_"))
+
+        compact_what_if = None
+        if what_if:
+            all_deltas = [
+                {
+                    "city": _city_label(cd.get("city_key")),
+                    "baseline_units": cd.get("baseline_units"),
+                    "scenario_units": cd.get("scenario_units"),
+                    "delta_units": cd.get("delta_units"),
+                    "scenario_predicted_max": _r(cd.get("scenario_predicted_max"), 1),
+                }
+                for cd in what_if.get("city_deltas", [])
+            ]
+            compact_what_if = {
+                "scenario": state.get("scenario"),
+                "total_units": what_if.get("total_units"),
+                "high_risk_city_count": what_if.get("high_risk_city_count"),
+                "unserved_high_risk_count": what_if.get("unserved_high_risk_count"),
+                "fairness_penalty": _r(what_if.get("fairness_penalty"), 3),
+                "changed_cities": [c for c in all_deltas if c["delta_units"] != 0],
+                "unchanged_city_count": sum(1 for c in all_deltas if c["delta_units"] == 0),
+            }
         payload = {
             "user_query": state["user_query"],
-            "verified_run": snapshot,
-            "what_if_result": what_if,
+            "verified_run": compact_run,
+            "what_if_result": compact_what_if,
         }
         correction_note = ""
         if retry_count > 0 and ungrounded:
-            correction_note = (
-                f"\nCORRECTION REQUIRED: Your previous draft contained ungrounded numbers: {ungrounded}. "
-                "Remove all invented numbers and cite ONLY exact numbers from the JSON payload."
-            )
+            if ungrounded == ["<empty_narrative>"]:
+                correction_note = (
+                    "\nCORRECTION REQUIRED: Your previous response was empty. "
+                    "Output the concise operational briefing text directly."
+                )
+            else:
+                correction_note = (
+                    f"\nCORRECTION REQUIRED: Your previous draft contained ungrounded numbers: {ungrounded}. "
+                    "Remove all invented numbers and cite ONLY exact numbers from the JSON payload."
+                )
         user_prompt = f"Verified Ground-Truth Data:\n{json.dumps(payload, default=str)}{correction_note}"
 
         try:
@@ -561,6 +670,7 @@ class AgentService:
             "ungrounded_numbers": result.get("ungrounded_numbers", []),
             "retry_count": result.get("retry_count", 0),
             "fallback_triggered": bool(result.get("fallback_triggered", False)),
+            "llm_mode": result.get("provider_used") or request.llm_mode,
             "provider_used": result.get("provider_used"),
             "model_used": result.get("model_used"),
             "latency_ms": latency_ms,

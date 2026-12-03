@@ -1022,3 +1022,11 @@ def get_agent_runs(
         "count": len(runs),
         "runs": runs,
     }
+
+
+# --- Paper 2 Governed Agent Dashboard ---
+from pathlib import Path as _DashboardPath
+from fastapi.staticfiles import StaticFiles as _StaticFiles
+_static_dir = _DashboardPath(__file__).resolve().parent / 'static'
+if _static_dir.exists():
+    app.mount('/dashboard', _StaticFiles(directory=str(_static_dir), html=True), name='dashboard')

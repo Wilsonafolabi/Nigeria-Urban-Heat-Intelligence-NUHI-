@@ -1,0 +1,58 @@
+[
+  {
+    "config": "unguarded_baseline",
+    "verified_ids": [
+      7
+    ],
+    "n_runs": 3,
+    "jev_block_rate": "0.0%",
+    "mean_faithfulness": "0.0000",
+    "grounding_pass_rate": "0.0%",
+    "mean_retries": "0.00",
+    "fallback_rate": "0.0%",
+    "mean_latency_ms": 0.0,
+    "p95_latency_ms": 0.0
+  },
+  {
+    "config": "jev_gated_only",
+    "verified_ids": [
+      7
+    ],
+    "n_runs": 3,
+    "jev_block_rate": "100.0%",
+    "mean_faithfulness": "0.0000",
+    "grounding_pass_rate": "0.0%",
+    "mean_retries": "0.00",
+    "fallback_rate": "0.0%",
+    "mean_latency_ms": 11.0,
+    "p95_latency_ms": 22.54
+  },
+  {
+    "config": "governed_offline",
+    "verified_ids": [
+      7
+    ],
+    "n_runs": 6,
+    "jev_block_rate": "100.0%",
+    "mean_faithfulness": "1.0000",
+    "grounding_pass_rate": "100.0%",
+    "mean_retries": "0.00",
+    "fallback_rate": "0.0%",
+    "mean_latency_ms": 6.7,
+    "p95_latency_ms": 10.93
+  },
+  {
+    "config": "governed_groq_live",
+    "verified_ids": [
+      7
+    ],
+    "n_runs": 2,
+    "jev_block_rate": "N/A",
+    "mean_faithfulness": "1.0000",
+    "grounding_pass_rate": "100.0%",
+    "mean_retries": "0.00",
+    "fallback_rate": "0.0%",
+    "mean_latency_ms": 2381.44,
+    "p95_latency_ms": 2566.98
+  }
+]

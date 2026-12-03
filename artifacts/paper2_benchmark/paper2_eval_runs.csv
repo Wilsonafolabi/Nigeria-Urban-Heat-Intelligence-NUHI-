@@ -1,0 +1,15 @@
+config,pipeline_run_id,run_jev_valid,mode,status,blocked_unverified,provider_used,grounding_pass,numeric_faithfulness_score,ungrounded_count,retry_count,fallback_triggered,latency_ms
+unguarded_baseline,7,True,briefing,completed,False,simulated-unguarded-llm,False,0.0,4,0,False,0.0
+unguarded_baseline,90001,False,briefing,completed,False,simulated-unguarded-llm,False,0.0,4,0,False,0.0
+unguarded_baseline,90002,False,briefing,completed,False,simulated-unguarded-llm,False,0.0,4,0,False,0.0
+jev_gated_only,7,True,briefing,completed,False,simulated-unguarded-llm,False,0.0,4,0,False,22.54
+jev_gated_only,90001,False,briefing,blocked,True,blocked_by_jev,True,1.0,0,0,False,5.57
+jev_gated_only,90002,False,briefing,blocked,True,blocked_by_jev,True,1.0,0,0,False,4.88
+governed_offline,7,True,briefing,completed,False,offline_deterministic,True,1.0,0,0,False,9.3
+governed_offline,7,True,what_if,completed,False,offline_deterministic,True,1.0,0,0,False,10.93
+governed_offline,90001,False,briefing,blocked,True,blocked_by_jev,True,1.0,0,0,False,5.06
+governed_offline,90001,False,what_if,blocked,True,blocked_by_jev,True,1.0,0,0,False,4.9
+governed_offline,90002,False,briefing,blocked,True,blocked_by_jev,True,1.0,0,0,False,5.03
+governed_offline,90002,False,what_if,blocked,True,blocked_by_jev,True,1.0,0,0,False,4.98
+governed_groq_live,7,True,briefing,completed,False,groq,True,1.0,0,0,False,2195.9
+governed_groq_live,7,True,what_if,completed,False,groq,True,1.0,0,0,False,2566.98

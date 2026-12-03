@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUHI // Governed Heat Intelligence Console</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --bg-elevated: #0f1623;
+      --bg-surface: #141d2e;
+      --bg-hover: #1a253a;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.26);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --muted: #8b9bb4;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6fa;
+      --bg-elevated: #ffffff;
+      --bg-surface: #f8fafc;
+      --bg-hover: #eef2f7;
+      --border: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(15, 23, 42, 0.20);
+      --text: #0f172a;
+      --text-soft: #334155;
+      --muted: #64748b;
+      --accent: #ea580c;
+      --accent-soft: rgba(234, 88, 12, 0.10);
+      --cyan: #0284c7;
+      --cyan-soft: rgba(2, 132, 199, 0.10);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.10);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.10);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.10);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: linear-gradient(135deg, #f97316, #dc2626);
+      display: grid; place-items: center; color: #fff;
+      box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 0.78rem; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 11px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 600;
+      background: var(--bg-surface); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.busy { background: var(--amber); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .icon-btn {
+      background: var(--bg-surface); color: var(--text-soft);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text); }
+
+    /* Shell Layout */
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 22px 28px 40px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) { .shell { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted);
+      display: flex; align-items: center; gap: 7px;
+    }
+    .card-body { padding: 18px; }
+
+    /* Form Controls */
+    .sidebar { display: grid; gap: 18px; }
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.76rem; font-weight: 600; color: var(--text-soft);
+      margin-bottom: 6px;
+    }
+    .field label span.hint { color: var(--muted); font-weight: 500; }
+
+    input[type="number"], select {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface); color: var(--text);
+      font-size: 0.88rem; outline: none;
+    }
+    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+
+    .range-row { display: grid; grid-template-columns: 1fr 68px; gap: 10px; align-items: center; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    .btn {
+      width: 100%; padding: 10px 14px; border-radius: 8px; border: none;
+      font-size: 0.86rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.5; cursor: wait; }
+    .btn-primary {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+    .btn-secondary {
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(56, 189, 248, 0.22); }
+
+    .shock-adder { display: grid; grid-template-columns: 1fr 74px 58px; gap: 6px; }
+    .shock-adder button {
+      padding: 8px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--bg-surface); color: var(--text); font-weight: 600; font-size: 0.8rem; cursor: pointer;
+    }
+    .shock-adder button:hover { background: var(--bg-hover); }
+
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; min-height: 26px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid rgba(249, 115, 22, 0.28);
+    }
+    .chip button {
+      background: none; border: none; color: inherit; cursor: pointer;
+      padding: 0; font-size: 0.9rem; line-height: 1; opacity: 0.8;
+    }
+    .chip button:hover { opacity: 1; }
+
+    .presets { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .preset-btn {
+      text-align: left; padding: 7px 10px; border-radius: 7px;
+      background: var(--bg-surface); border: 1px solid var(--border);
+      color: var(--text-soft); font-size: 0.77rem; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    /* Main Column */
+    .main { display: grid; gap: 20px; }
+
+    /* Telemetry Strip */
+    .telemetry {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1260px) { .telemetry { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px) { .telemetry { grid-template-columns: 1fr 1fr; } }
+
+    .kpi {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-val { font-size: 1.18rem; font-weight: 700; margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+    .kpi-sub { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px;
+      font-size: 0.74rem; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .badge.ok { background: var(--green-soft); color: var(--green); }
+    .badge.bad { background: var(--red-soft); color: var(--red); }
+    .badge.warn { background: var(--amber-soft); color: var(--amber); }
+    .badge.info { background: var(--cyan-soft); color: var(--cyan); }
+
+    .progress-track {
+      height: 5px; width: 100%; border-radius: 999px;
+      background: var(--bg-surface); margin-top: 8px; overflow: hidden;
+    }
+    .progress-fill { height: 100%; border-radius: 999px; background: var(--green); transition: width 0.3s ease; }
+
+    /* Content Grid */
+    .split {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) { .split { grid-template-columns: 1fr; } }
+
+    /* Rendered Markdown Narrative */
+    .markdown-view {
+      font-size: 0.92rem;
+      line-height: 1.62;
+      color: var(--text-soft);
+    }
+    .markdown-view h2, .markdown-view h3, .markdown-view h4 {
+      color: var(--text); margin: 14px 0 6px; font-size: 0.98rem;
+    }
+    .markdown-view h2:first-child, .markdown-view h3:first-child, .markdown-view p:first-child { margin-top: 0; }
+    .markdown-view p { margin: 0 0 10px; }
+    .markdown-view strong { color: var(--text); font-weight: 600; }
+    .markdown-view ul, .markdown-view ol { margin: 6px 0 12px; padding-left: 20px; }
+    .markdown-view li { margin-bottom: 5px; }
+    .markdown-view code {
+      background: var(--bg-surface); padding: 1px 6px; border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84em;
+    }
+
+    .gate-banner {
+      background: var(--red-soft); border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 9px; padding: 14px 16px; color: var(--red); font-size: 0.88rem;
+    }
+    .gate-banner strong { display: block; margin-bottom: 4px; font-size: 0.92rem; }
+
+    .json-box {
+      display: none;
+      margin: 0;
+      padding: 14px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--text-soft);
+      max-height: 420px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    /* Scenario Mini Stats */
+    .mini-stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      padding: 12px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+    }
+    .mini-stat .k { font-size: 0.68rem; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .mini-stat .v { font-size: 0.95rem; font-weight: 700; margin-top: 2px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 9px 14px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th {
+      font-size: 0.71rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted); background: var(--bg-surface);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody.clickable tr { cursor: pointer; transition: background 0.12s ease; }
+    tbody.clickable tr:hover { background: var(--bg-hover); }
+    tbody.clickable tr.selected { background: var(--accent-soft); }
+
+    .temp-cell { display: flex; align-items: center; gap: 8px; }
+    .temp-bar { width: 54px; height: 6px; border-radius: 999px; background: var(--bg-surface); overflow: hidden; }
+    .temp-fill { height: 100%; border-radius: 999px; }
+
+    .delta-pill {
+      display: inline-block; min-width: 34px; text-align: center;
+      padding: 2px 7px; border-radius: 6px; font-weight: 700; font-size: 0.76rem;
+    }
+    .delta-pos { background: var(--green-soft); color: var(--green); }
+    .delta-neg { background: var(--amber-soft); color: var(--amber); }
+    .delta-zero { color: var(--muted); }
+
+    .filter-pills { display: flex; gap: 6px; }
+    .filter-pill {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg-surface); color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer;
+    }
+    .filter-pill.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(249, 115, 22, 0.35); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M12 8v4"/><path d="M12 16h.01"/>
+        </svg>
+      </div>
+      <div>
+        <h1>NUHI Governed Heat Intelligence Console</h1>
+        <div class="sub">JEV Verification Shield ? Counterfactual Allocator ? Numeric Grounding Verifier</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="status-badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Engine Ready</span>
+      </div>
+      <button class="icon-btn" onclick="toggleTheme()" id="themeBtn">Light Mode</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- Left Control Studio -->
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">1. Run & Engine Setup</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Pipeline Run ID <span class="hint">Verified: #7</span></label>
+            <input id="runId" type="number" value="7" min="1" onchange="loadHistory()" />
+          </div>
+          <div class="field">
+            <label>Inference Provider</label>
+            <select id="llmMode">
+              <option value="auto" selected>Auto (Groq + Deterministic Fallback)</option>
+              <option value="groq">Groq Live (openai/gpt-oss-120b)</option>
+              <option value="offline">Offline Deterministic Template</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btnBriefing" onclick="runBriefing()">
+            Generate Executive Briefing
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">2. Counterfactual Sandbox</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Mobile Cooling Units <span class="hint" id="unitHint">10 units</span></label>
+            <div class="range-row">
+              <input id="unitRange" type="range" min="0" max="40" value="10" oninput="syncUnits(this.value)" />
+              <input id="totalUnits" type="number" min="0" max="200" value="10" oninput="syncUnits(this.value)" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>City Temperature Shocks (?C)</label>
+            <div class="shock-adder">
+              <select id="shockCity"></select>
+              <input id="shockDelta" type="number" value="2.0" step="0.5" min="-10" max="15" />
+              <button type="button" onclick="addShock()">+ Add</button>
+            </div>
+            <div class="chip-list" id="shockChips"></div>
+          </div>
+
+          <button class="btn btn-secondary" id="btnWhatIf" onclick="runWhatIf()">
+            Run What-If Simulation
+          </button>
+
+          <div class="presets">
+            <div style="font-size:0.72rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Quick Stress Presets</div>
+            <button type="button" class="preset-btn" onclick="applyPreset(10, {kano: 2.5, maiduguri: 2.5})">
+              <span>Sahel Heatwave (+2.5?C)</span><strong>10u</strong>
+            </button>
+            <button type="button" class="preset-btn" onclick="applyPreset(4, {lagos: 2.0})">
+              <span>Resource Crunch + Lagos Spike</span><strong>4u</strong>
+            </button>
+            <button type="button" class="preset-btn" onclick="applyPreset(20, {})">
+              <span>National Surge Capacity</span><strong>20u</strong>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Telemetry & Analysis -->
+    <main class="main">
+      <!-- 5 KPI Cards -->
+      <section class="telemetry">
+        <div class="kpi">
+          <div class="kpi-label">JEV Safety Gate</div>
+          <div class="kpi-val" id="kJev"><span class="badge info">STANDBY</span></div>
+          <div class="kpi-sub" id="kJevSub">Pre-execution artifact check</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Numeric Grounding</div>
+          <div class="kpi-val" id="kGround"><span class="badge info">STANDBY</span></div>
+          <div class="kpi-sub" id="kGroundSub">0 ungrounded literals</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Faithfulness Score</div>
+          <div class="kpi-val" id="kScore">?</div>
+          <div class="progress-track"><div class="progress-fill" id="kScoreBar" style="width:0%"></div></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Self-Correction</div>
+          <div class="kpi-val" id="kRetry">?</div>
+          <div class="kpi-sub" id="kFallbackSub">Circuit breaker idle</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Model & Latency</div>
+          <div class="kpi-val" id="kLatency">?</div>
+          <div class="kpi-sub" id="kModelSub">Awaiting request</div>
+        </div>
+      </section>
+
+      <!-- Narrative + City Deltas -->
+      <section class="split">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="advisoryHeader">Verified Operational Advisory</span>
+            <div style="display:flex; gap:6px;">
+              <button class="icon-btn" onclick="copyNarrative()" id="copyBtn">Copy Text</button>
+              <button class="icon-btn" onclick="toggleJson()" id="jsonBtn">Raw JSON</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="narrativeRendered" class="markdown-view">
+              <p style="color:var(--muted)">Click <strong>Generate Executive Briefing</strong> or <strong>Run What-If Simulation</strong> on the left, or select any saved row from the PostgreSQL Audit Log below.</p>
+            </div>
+            <pre id="rawJsonBox" class="json-box">{}</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Counterfactual Allocation Deltas</span>
+            <span class="badge info" id="deltaCountBadge">14 Cities</span>
+          </div>
+          <div class="mini-stats">
+            <div class="mini-stat"><div class="k">Total Units</div><div class="v" id="sUnits">?</div></div>
+            <div class="mini-stat"><div class="k">High-Risk</div><div class="v" id="sHighRisk">?</div></div>
+            <div class="mini-stat"><div class="k">Unserved</div><div class="v" id="sUnserved">?</div></div>
+            <div class="mini-stat"><div class="k">Fairness Pen.</div><div class="v" id="sFairness">?</div></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>City</th>
+                  <th>Units</th>
+                  <th>Delta</th>
+                  <th>Scenario Max</th>
+                </tr>
+              </thead>
+              <tbody id="deltaBody">
+                <tr><td colspan="4" style="color:var(--muted); padding:18px;">Run a What-If simulation to inspect unit shifts across all 14 cities.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Audit Log -->
+      <section class="card">
+        <div class="card-header">
+          <span class="card-title">PostgreSQL Audit Ledger (agent_runs) ? <span style="font-weight:500; text-transform:none;">Click any row to inspect</span></span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="filter-pills">
+              <button class="filter-pill active" onclick="setFilter('all', this)">All</button>
+              <button class="filter-pill" onclick="setFilter('briefing', this)">Briefing</button>
+              <button class="filter-pill" onclick="setFilter('what_if', this)">What-If</button>
+            </div>
+            <button class="icon-btn" onclick="loadHistory()">Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Run #</th>
+                <th>Mode</th>
+                <th>Gate Status</th>
+                <th>Provider / Model</th>
+                <th>Faithfulness</th>
+                <th>Retries</th>
+                <th>Fallback</th>
+                <th>Timestamp (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody" class="clickable"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin.startsWith("http") ? window.location.origin : "http://127.0.0.1:8001";
+    const CITIES = [
+      "abeokuta", "abuja", "benin_city", "enugu", "ibadan", "ile_ife", "jos",
+      "kaduna", "kano", "lagos", "maiduguri", "onitsha", "osogbo", "port_harcourt"
+    ];
+
+    let activeShocks = { kano: 2.0 };
+    let historyCache = [];
+    let activeFilter = "all";
+    let selectedRunId = null;
+    let currentPayload = null;
+    let currentNarrativeText = "";
+    let showingJson = false;
+
+    function formatCity(key) {
+      if (key === "ile_ife") return "Ile-Ife";
+      return String(key || "").split("_").map(w => w ? w[0].toUpperCase() + w.slice(1) : "").join(" ");
+    }
+
+    function initCitySelect() {
+      const sel = document.getElementById("shockCity");
+      sel.innerHTML = CITIES.map(c => `<option value="${c}" ${c === "kano" ? "selected" : ""}>${formatCity(c)}</option>`).join("");
+      renderShockChips();
+    }
+
+    function syncUnits(val) {
+      const n = Math.max(0, Math.min(200, Number(val) || 0));
+      document.getElementById("totalUnits").value = n;
+      document.getElementById("unitRange").value = Math.min(40, n);
+      document.getElementById("unitHint").textContent = `${n} unit${n === 1 ? "" : "s"}`;
+    }
+
+    function renderShockChips() {
+      const box = document.getElementById("shockChips");
+      const entries = Object.entries(activeShocks);
+      if (!entries.length) {
+        box.innerHTML = '<span style="font-size:0.75rem; color:var(--muted);">No temperature shocks (baseline weather)</span>';
+        return;
+      }
+      box.innerHTML = entries.map(([city, delta]) => {
+        const sign = delta > 0 ? `+${delta}` : `${delta}`;
+        return `<span class="chip">${formatCity(city)} ${sign}?C <button type="button" onclick="removeShock('${city}')">?</button></span>`;
+      }).join("");
+    }
+
+    function addShock() {
+      const city = document.getElementById("shockCity").value;
+      const delta = parseFloat(document.getElementById("shockDelta").value);
+      if (!Number.isFinite(delta) || delta === 0) {
+        delete activeShocks[city];
+      } else {
+        activeShocks[city] = Math.round(delta * 10) / 10;
+      }
+      renderShockChips();
+    }
+
+    function removeShock(city) {
+      delete activeShocks[city];
+      renderShockChips();
+    }
+
+    function applyPreset(units, shocks) {
+      syncUnits(units);
+      activeShocks = { ...shocks };
+      renderShockChips();
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      document.getElementById("themeBtn").textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+    }
+
+    function setBusy(busy, label = "Running...") {
+      document.getElementById("btnBriefing").disabled = busy;
+      document.getElementById("btnWhatIf").disabled = busy;
+      document.getElementById("statusDot").className = busy ? "dot busy" : "dot";
+      document.getElementById("statusText").textContent = busy ? label : "Engine Ready";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">");
+    }
+
+    function renderMarkdown(md) {
+      if (!md) return '<p style="color:var(--muted)">(No narrative text returned)</p>';
+      const clean = escapeHtml(md).replace(/\u202f/g, " ");
+      const lines = clean.split(/\r?\n/);
+      let html = "";
+      let inUl = false;
+      let inOl = false;
+      let tableRows = [];
+
+      const inlineFmt = (s) => s
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        const parsed = tableRows
+          .filter(r => !/^\|?[\s:-]+\|/.test(r.replace(/\|/g, "|").trim()))
+          .map(r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+        if (parsed.length) {
+          const [head, ...body] = parsed;
+          html += '<div class="table-wrap" style="margin:10px 0;border:1px solid var(--border);border-radius:8px;"><table><thead><tr>' +
+            head.map(h => `<th>${inlineFmt(h)}</th>`).join("") +
+            "</tr></thead><tbody>" +
+            body.map(row => "<tr>" + row.map(c => `<td>${inlineFmt(c)}</td>`).join("") + "</tr>").join("") +
+            "</tbody></table></div>";
+        }
+        tableRows = [];
+      };
+
+      const closeBlocks = () => {
+        if (inUl) { html += "</ul>"; inUl = false; }
+        if (inOl) { html += "</ol>"; inOl = false; }
+        flushTable();
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          closeBlocks();
+          continue;
+        }
+        if (line.startsWith("|") && line.endsWith("|")) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (inOl) { html += "</ol>"; inOl = false; }
+          tableRows.push(line);
+          continue;
+        }
+        flushTable();
+        if (/^#{1,4}\s+/.test(line)) {
+          closeBlocks();
+          html += `<h3>${inlineFmt(line.replace(/^#{1,4}\s+/, ""))}</h3>`;
+        } else if (/^[-*]\s+/.test(line)) {
+          if (inOl) { html += "</ol>"; inOl = false; }
+          if (!inUl) { html += "<ul>"; inUl = true; }
+          html += `<li>${inlineFmt(line.replace(/^[-*]\s+/, ""))}</li>`;
+        } else if (/^\d+[.)]\s+/.test(line)) {
+          if (inUl) { html += "</ul>"; inUl = false; }
+          if (!inOl) { html += "<ol>"; inOl = true; }
+          html += `<li>${inlineFmt(line.replace(/^\d+[.)]\s+/, ""))}</li>`;
+        } else {
+          closeBlocks();
+          html += `<p>${inlineFmt(line)}</p>`;
+        }
+      }
+      closeBlocks();
+      return html;
+    }
+
+    function toggleJson() {
+      showingJson = !showingJson;
+      document.getElementById("rawJsonBox").style.display = showingJson ? "block" : "none";
+      document.getElementById("narrativeRendered").style.display = showingJson ? "none" : "block";
+      document.getElementById("jsonBtn").textContent = showingJson ? "Formatted View" : "Raw JSON";
+    }
+
+    async function copyNarrative() {
+      if (!currentNarrativeText) return;
+      await navigator.clipboard.writeText(currentNarrativeText);
+      const btn = document.getElementById("copyBtn");
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy Text"; }, 1400);
+    }
+
+    function renderRecord(data) {
+      currentPayload = data;
+      currentNarrativeText = data.narrative || data.gate_error || "";
+      document.getElementById("rawJsonBox").textContent = JSON.stringify(data, null, 2);
+
+      // 1. JEV Gate
+      const jevOk = Boolean(data.jev_verified);
+      document.getElementById("kJev").innerHTML = jevOk
+        ? '<span class="badge ok">VERIFIED</span>'
+        : '<span class="badge bad">BLOCKED</span>';
+      document.getElementById("kJevSub").textContent = jevOk
+        ? `Pipeline Run #${data.pipeline_run_id} passed`
+        : "Halted before LLM invocation";
+
+      // 2. Grounding
+      const blocked = data.status === "blocked";
+      const gOk = Boolean(data.grounding_pass);
+      const ungrounded = data.ungrounded_numbers || [];
+      document.getElementById("kGround").innerHTML = blocked
+        ? '<span class="badge warn">SKIPPED</span>'
+        : (gOk ? '<span class="badge ok">PASS</span>' : '<span class="badge bad">FAIL</span>');
+      document.getElementById("kGroundSub").textContent = blocked
+        ? "Blocked at gate"
+        : `${ungrounded.length} ungrounded literal${ungrounded.length === 1 ? "" : "s"}`;
+
+      // 3. Faithfulness
+      const score = Number(data.numeric_faithfulness_score ?? 0);
+      document.getElementById("kScore").textContent = blocked ? "N/A" : score.toFixed(3);
+      const bar = document.getElementById("kScoreBar");
+      bar.style.width = blocked ? "0%" : `${Math.round(score * 100)}%`;
+      bar.style.background = score >= 0.99 ? "var(--green)" : "var(--amber)";
+
+      // 4. Retries / Fallback
+      const retries = Number(data.retry_count ?? 0);
+      const fb = Boolean(data.fallback_triggered);
+      document.getElementById("kRetry").textContent = `${retries} retr${retries === 1 ? "y" : "ies"}`;
+      document.getElementById("kFallbackSub").textContent = fb
+        ? "Deterministic fallback engaged"
+        : "Primary draft verified";
+
+      // 5. Provider / Latency
+      const provider = data.provider_used || data.llm_mode || "?";
+      const lat = data.latency_ms != null ? `${Math.round(Number(data.latency_ms))} ms` : "Persisted row";
+      document.getElementById("kLatency").textContent = lat;
+      document.getElementById("kModelSub").textContent = `${provider}${data.model_used ? " ? " + data.model_used : ""}`;
+
+      // Header badge
+      const modeLabel = data.mode === "what_if" ? "WHAT-IF COUNTERFACTUAL" : "EXECUTIVE BRIEFING";
+      document.getElementById("advisoryHeader").innerHTML =
+        `Verified Operational Advisory ?<span class="badge info">${modeLabel}</span>`;
+
+      // Narrative / Gate Error
+      const box = document.getElementById("narrativeRendered");
+      if (data.gate_error) {
+        box.innerHTML = `<div class="gate-banner"><strong>Execution Blocked by JEV Safety Shield</strong>${escapeHtml(data.gate_error)}</div>`;
+      } else {
+        box.innerHTML = renderMarkdown(data.narrative);
+      }
+
+      // What-If Deltas Table
+      const wif = data.what_if_result;
+      const tbody = document.getElementById("deltaBody");
+      if (!wif || !Array.isArray(wif.city_deltas) || !wif.city_deltas.length) {
+        document.getElementById("sUnits").textContent = "?";
+        document.getElementById("sHighRisk").textContent = "?";
+        document.getElementById("sUnserved").textContent = "?";
+        document.getElementById("sFairness").textContent = "?";
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted); padding:18px;">No counterfactual deltas attached to this run.</td></tr>';
+        return;
+      }
+
+      document.getElementById("sUnits").textContent = wif.total_units ?? "?";
+      document.getElementById("sHighRisk").textContent = wif.high_risk_city_count ?? "?";
+      document.getElementById("sUnserved").textContent = wif.unserved_high_risk_count ?? "?";
+      document.getElementById("sFairness").textContent = Number(wif.fairness_penalty ?? 0).toFixed(3);
+
+      // Sort changed cities first, then by scenario max temperature descending
+      const sorted = [...wif.city_deltas].sort((a, b) => {
+        const diffA = Math.abs(Number(a.delta_units || 0));
+        const diffB = Math.abs(Number(b.delta_units || 0));
+        if (diffB !== diffA) return diffB - diffA;
+        return Number(b.scenario_predicted_max || 0) - Number(a.scenario_predicted_max || 0);
+      });
+
+      tbody.innerHTML = sorted.map(r => {
+        const d = Number(r.delta_units || 0);
+        const pillCls = d > 0 ? "delta-pos" : (d < 0 ? "delta-neg" : "delta-zero");
+        const sign = d > 0 ? `+${d}` : `${d}`;
+        const tMax = Number(r.scenario_predicted_max || 0);
+        const pct = Math.max(10, Math.min(100, Math.round(((tMax - 22) / 20) * 100)));
+        const tColor = tMax >= 36 ? "var(--red)" : (tMax >= 32 ? "var(--amber)" : "var(--cyan)");
+
+        return `<tr>
+          <td><strong>${formatCity(r.city_key)}</strong></td>
+          <td>${r.baseline_units} ? <strong>${r.scenario_units}</strong></td>
+          <td><span class="delta-pill ${pillCls}">${sign}</span></td>
+          <td>
+            <div class="temp-cell">
+              <span>${tMax.toFixed(1)}?C</span>
+              <div class="temp-bar"><div class="temp-fill" style="width:${pct}%; background:${tColor}"></div></div>
+            </div>
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function runBriefing() {
+      const runId = Number(document.getElementById("runId").value);
+      const llmMode = document.getElementById("llmMode").value;
+      setBusy(true, "Synthesizing Briefing...");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/agent/briefing`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pipeline_run_id: runId, llm_mode: llmMode, persist: true })
+        });
+        const data = await res.json();
+        selectedRunId = data.agent_run_id || null;
+        renderRecord(data);
+        await loadHistory(false);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function runWhatIf() {
+      const runId = Number(document.getElementById("runId").value);
+      const llmMode = document.getElementById("llmMode").value;
+      const totalUnits = Number(document.getElementById("totalUnits").value);
+      setBusy(true, "Simulating What-If...");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/agent/what-if`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pipeline_run_id: runId,
+            total_units: totalUnits,
+            city_temp_deltas: { ...activeShocks },
+            llm_mode: llmMode,
+            persist: true
+          })
+        });
+        const data = await res.json();
+        selectedRunId = data.agent_run_id || null;
+        renderRecord(data);
+        await loadHistory(false);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function setFilter(mode, btn) {
+      activeFilter = mode;
+      document.querySelectorAll(".filter-pill").forEach(el => el.classList.remove("active"));
+      btn.classList.add("active");
+      renderHistoryTable();
+    }
+
+    function selectHistoryRow(id) {
+      const row = historyCache.find(r => r.id === id);
+      if (!row) return;
+      selectedRunId = id;
+      renderRecord(row);
+      renderHistoryTable();
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById("historyBody");
+      const filtered = activeFilter === "all"
+        ? historyCache
+        : historyCache.filter(r => r.mode === activeFilter);
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted); padding:16px;">No persisted agent runs found for this filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const isSel = r.id === selectedRunId;
+        const statusBadge = r.status === "completed"
+          ? '<span class="badge ok">COMPLETED</span>'
+          : '<span class="badge bad">BLOCKED</span>';
+        const modeBadge = r.mode === "what_if"
+          ? '<span class="badge info">what_if</span>'
+          : '<span class="badge warn">briefing</span>';
+        const ts = r.created_at ? r.created_at.replace("T", " ").slice(0, 19) : "?";
+
+        return `<tr class="${isSel ? "selected" : ""}" onclick="selectHistoryRow(${r.id})">
+          <td><strong>#${r.id}</strong></td>
+          <td>${modeBadge}</td>
+          <td>${statusBadge}</td>
+          <td>${r.llm_mode || "?"} <span style="color:var(--muted); font-size:0.76rem;">(${r.model_used || "?"})</span></td>
+          <td><strong>${Number(r.numeric_faithfulness_score ?? 0).toFixed(3)}</strong></td>
+          <td>${r.retry_count ?? 0}</td>
+          <td>${r.fallback_triggered ? '<span class="badge warn">Yes</span>' : 'No'}</td>
+          <td style="color:var(--muted);">${ts}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function loadHistory(autoSelectLatest = true) {
+      const runId = Number(document.getElementById("runId").value);
+      const res = await fetch(`${API_BASE}/api/v1/agent/runs/${runId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      historyCache = data.runs || [];
+      if (autoSelectLatest && historyCache.length && !selectedRunId) {
+        selectedRunId = historyCache[0].id;
+        renderRecord(historyCache[0]);
+      }
+      renderHistoryTable();
+    }
+
+    initCitySelect();
+    loadHistory(true);
+  </script>
+</body>
+</html>
