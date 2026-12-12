@@ -1,14 +1,1 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://nuhi-api.onrender.com/api/:path*"
-    },
-    {
-      "source": "/health/:path*",
-      "destination": "https://nuhi-api.onrender.com/health/:path*"
-    }
-  ]
-}
+{"cleanUrls":true,"rewrites":[{"source":"/api/:path*","destination":"https://nuhi-api.onrender.com/api/:path*"}]}
