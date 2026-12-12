@@ -23,6 +23,8 @@ from sqlalchemy import text
 from fastapi import Query
 
 
+from .live_forecast import router as live_forecast_router
+
 app = FastAPI(
     title="Nigeria Urban Heat Intelligence API",
     description=(
@@ -1030,3 +1032,5 @@ from fastapi.staticfiles import StaticFiles as _StaticFiles
 _static_dir = _DashboardPath(__file__).resolve().parent / 'static'
 if _static_dir.exists():
     app.mount('/dashboard', _StaticFiles(directory=str(_static_dir), html=True), name='dashboard')
+
+app.include_router(live_forecast_router)

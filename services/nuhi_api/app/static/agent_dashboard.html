@@ -930,6 +930,45 @@
 
     initCitySelect();
     loadHistory(true);
-  </script>
+  
+    async function fetchLiveTomorrowForecast() {
+      const btn = document.getElementById("fetchLiveTomorrowBtn");
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "? Fetching Open-Meteo & Running Ensemble...";
+      try {
+        const unitsEl = document.getElementById("totalUnitsInput");
+        const totalUnits = unitsEl ? parseInt(unitsEl.value || "10", 10) : 10;
+        const res = await fetch(`${window.location.origin}/api/v1/pipeline/run-live?total_units=${totalUnits}`, {
+          method: "POST"
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Live forecast failed");
+        const runInput = document.getElementById("runIdInput");
+        if (runInput) runInput.value = data.pipeline_run_id;
+
+        let banner = document.getElementById("liveForecastBanner");
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.id = "liveForecastBanner";
+          banner.style.cssText = "margin:12px 0;padding:12px 16px;border-radius:10px;border:1px solid #10b981;background:rgba(16,185,129,0.08);font-size:13px;";
+          const container = document.querySelector(".container") || document.body;
+          container.insertBefore(banner, container.children[1] || container.firstChild);
+        }
+        const top3 = (data.cities || []).slice(0, 4)
+          .map(c => `<strong>${c.city_name}</strong>: ${c.predicted_max.toFixed(1)}?C (${c.allocated_units} units)`)
+          .join(" ?|? ");
+        banner.innerHTML = `? <strong>Live Tomorrow Forecast Ready (Run #${data.pipeline_run_id} ? Target Date: ${data.target_date} ? JEV: ${data.jev_verdict})</strong><br/><span style="opacity:0.9;">Hottest Predicted Tomorrow: ${top3}</span>`;
+
+        const briefBtn = document.querySelector("button[onclick*='briefing'], #runBriefingBtn");
+        if (briefBtn) briefBtn.click();
+      } catch (err) {
+        alert("Live forecast error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+    </script>
 </body>
 </html>
