@@ -987,8 +987,9 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
     <div style="font-weight:700;color:#34d399;letter-spacing:0.03em;font-size:11px;text-transform:uppercase;">3D Policy & Safety Controls</div>
     <span id="gym-status-pill" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;">ACTIVE</span>
+    <button id="gym-collapse-btn" type="button" title="Hide policy panel" style="background:#1e293b;color:#34d399;border:1px solid #334155;border-radius:7px;width:28px;height:28px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">&#9662;</button>
   </div>
-
+  <div id="gym-panel-body">
   <div style="margin-bottom:7px;">
     <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Trained PPO Policy ({len(model_names)} Loaded)</label>
     <select id="gym-policy" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
@@ -1047,6 +1048,7 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
     <div><span style="color:#64748b;">City Units:</span> <strong id="m-range">--</strong></div>
   </div>
   <div id="cmp-line" style="margin-top:6px;font-size:11px;color:#94a3b8;">No policy comparison run.</div>
+  </div>
 </div>
 
 <script>
@@ -1083,6 +1085,17 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
     try {{ localStorage.setItem("nuhi_fc_collapsed", collapsed ? "1" : "0"); }} catch (e) {{}}
   }}
   if (elCollapse) elCollapse.addEventListener("click", () => setForecastCollapsed(fcBody.style.display !== "none"));
+
+  const elGymCollapse = document.getElementById("gym-collapse-btn");
+  const gymBody       = document.getElementById("gym-panel-body");
+  function setGymCollapsed(collapsed) {{
+    if (!gymBody || !elGymCollapse) return;
+    gymBody.style.display = collapsed ? "none" : "";
+    elGymCollapse.innerHTML = collapsed ? "&#9656;" : "&#9662;";
+    elGymCollapse.title = collapsed ? "Show policy panel" : "Hide policy panel";
+    try {{ localStorage.setItem("nuhi_gym_collapsed", collapsed ? "1" : "0"); }} catch (e) {{}}
+  }}
+  if (elGymCollapse) elGymCollapse.addEventListener("click", () => setGymCollapsed(gymBody.style.display !== "none"));
 
   let latestCities = [];
   let latestPayload = null;
@@ -1249,6 +1262,7 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
   window.addEventListener("DOMContentLoaded", () => {{
     hideCsvPrompts();
     try {{ if (localStorage.getItem("nuhi_fc_collapsed") === "1") setForecastCollapsed(true); }} catch (e) {{}}
+    try {{ if (localStorage.getItem("nuhi_gym_collapsed") === "1") setGymCollapsed(true); }} catch (e) {{}}
     applyHashScenario();
     setTimeout(() => runLiveStep(false), 200);
   }});
