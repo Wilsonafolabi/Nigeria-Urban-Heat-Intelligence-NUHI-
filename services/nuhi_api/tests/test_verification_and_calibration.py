@@ -166,6 +166,62 @@ def test_simulate_budget14_runs_with_sensitivity_warning():
     assert payload["jev_verdict"] == "PASS"
 
 
+def test_fetch_causal_retries_on_429_then_succeeds(monkeypatch):
+    import io as _io
+    import json as _json
+    import urllib.error
+    import urllib.request
+    from email.message import Message
+
+    import services.nuhi_api.app.live_forecast as lf
+
+    sleeps: list[float] = []
+    monkeypatch.setattr("time.sleep", lambda s: sleeps.append(s))
+
+    class _FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return _json.dumps({"hourly": {"time": []}}).encode()
+
+    hdr = Message()
+    hdr["Retry-After"] = "1"
+    calls = {"n": 0}
+
+    def fake_urlopen(req, timeout=None):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", hdr, _io.BytesIO(b"{}"))
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = lf._fetch_causal_hourly_open_meteo()
+    assert calls["n"] == 3
+    assert sleeps == [1, 1]
+    assert out == [{"hourly": {"time": []}}]
+
+
+def test_live_cache_fresh_helper():
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    from services.nuhi_api.app.live_forecast import _live_cache_fresh
+
+    now = datetime.now(timezone.utc)
+    fresh = SimpleNamespace(latest_live_fc_df=pd.DataFrame({"a": [1]}), latest_live_at=now - timedelta(minutes=5))
+    old = SimpleNamespace(latest_live_fc_df=pd.DataFrame({"a": [1]}), latest_live_at=now - timedelta(hours=2))
+    empty = SimpleNamespace(latest_live_fc_df=None, latest_live_at=None)
+    assert _live_cache_fresh(fresh) is True
+    assert _live_cache_fresh(old) is False
+    assert _live_cache_fresh(empty) is False
+
+
 def test_hud_new_feature_wiring():
     live_py = (ROOT / "services/nuhi_api/app/live_forecast.py").read_text(encoding="utf-8")
     for needle in ("hero-why", "hero-range", "gym-compare", "fc-export-btn", "live_multiday", "STALE CACHE", "applyHashScenario"):

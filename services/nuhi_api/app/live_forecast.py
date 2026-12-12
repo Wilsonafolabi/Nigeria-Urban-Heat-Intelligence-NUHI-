@@ -623,32 +623,59 @@ def _env_ready_df(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def _live_cache_fresh(bundle: Any, max_age_seconds: float = 900) -> bool:
+    """True when a cached live forecast exists and is younger than max_age."""
+    if getattr(bundle, "latest_live_fc_df", None) is None or getattr(bundle, "latest_live_at", None) is None:
+        return False
+    age = (datetime.now(timezone.utc) - bundle.latest_live_at).total_seconds()
+    return 0 <= age < max_age_seconds
+
+
 @router.post("/api/v1/pipeline/run-live")
 def run_live_tomorrow_forecast(
     total_units: int = 7,
     policy_name: str = "ppo_heat_monitoring_fairness_aware",
     apply_bias_correction: bool = False,
+    force_refresh: bool = False,
     db: Any = Depends(_get_session),
 ) -> dict[str, Any]:
     bundle = get_bundle()
     total_units = max(1, min(28, int(total_units)))
     city_cap = max(2, int(math.ceil(total_units / 4.0)))
 
-    try:
-        raw_blocks = _fetch_causal_hourly_open_meteo()
-        city_frames = {c: _engineer_city_daily(c, blk) for c, blk in zip(NUHI_CITIES, raw_blocks)}
-    except Exception as exc:
-        code = 429 if "429" in str(exc) else 502
-        raise HTTPException(status_code=code, detail=f"Causal weather ingestion failed: {exc}") from exc
-
-    try:
-        fc_df = _predict_ensemble_all_cities(bundle, city_frames)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=f"Live 50/50 ensemble failed: {exc}") from exc
-    bundle.latest_live_fc_df = fc_df.copy()
-    bundle.latest_city_frames = city_frames
-    bundle.latest_live_at = datetime.now(timezone.utc)
-    bundle.latest_live_quality = _live_quality(city_frames, fc_df)
+    live_stale = False
+    stale_reason: str | None = None
+    if not force_refresh and _live_cache_fresh(bundle):
+        # Reuse the last live forecast (<15 min old) instead of spending
+        # another Open-Meteo call (shared-IP hourly quota on cloud hosts).
+        fc_df = bundle.latest_live_fc_df.copy()
+    else:
+        try:
+            raw_blocks = _fetch_causal_hourly_open_meteo()
+            city_frames = {c: _engineer_city_daily(c, blk) for c, blk in zip(NUHI_CITIES, raw_blocks)}
+        except Exception as exc:
+            if bundle.latest_live_fc_df is not None:
+                fc_df = bundle.latest_live_fc_df.copy()
+                live_stale = True
+                stale_reason = str(exc)[:300]
+            else:
+                code = 429 if "429" in str(exc) else 502
+                raise HTTPException(status_code=code, detail=f"Causal weather ingestion failed: {exc}") from exc
+        else:
+            try:
+                fc_df = _predict_ensemble_all_cities(bundle, city_frames)
+            except RuntimeError as exc:
+                if bundle.latest_live_fc_df is not None:
+                    fc_df = bundle.latest_live_fc_df.copy()
+                    live_stale = True
+                    stale_reason = str(exc)[:300]
+                else:
+                    raise HTTPException(status_code=502, detail=f"Live 50/50 ensemble failed: {exc}") from exc
+            else:
+                bundle.latest_live_fc_df = fc_df.copy()
+                bundle.latest_city_frames = city_frames
+                bundle.latest_live_at = datetime.now(timezone.utc)
+                bundle.latest_live_quality = _live_quality(city_frames, fc_df)
     component_predictions = {
         str(r["city_key"]): {
             "lgb_mean": float(r["lgb_mean"]),
@@ -719,6 +746,8 @@ def run_live_tomorrow_forecast(
         "component_predictions": component_predictions,
         "bias_correction_applied": bias_applied,
         "bias_correction_error": bias_error,
+        "live_stale": live_stale,
+        "stale_reason": stale_reason,
     }
 
     # Persistence uses the real schema in app/database.py and is
@@ -849,6 +878,7 @@ def run_live_tomorrow_forecast(
         "pipeline_run_id": run_id,
         "persistence_status": persistence_status,
         "bias_correction_applied": bias_applied,
+        "live_stale": live_stale,
         "data_quality": bundle.latest_live_quality,
         "observed_cutoff_date": obs_date_str,
         "target_date": target_date_str,
