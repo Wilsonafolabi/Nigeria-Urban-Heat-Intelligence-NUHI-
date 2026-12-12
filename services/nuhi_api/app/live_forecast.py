@@ -275,7 +275,22 @@ def get_bundle() -> LiveModelBundle:
     return _BUNDLE
 
 
-def _fetch_causal_hourly_open_meteo() -> list[dict[str, Any]]:
+def _fetch_causal_hourly_open_meteo(force_refresh: bool = False) -> list[dict[str, Any]]:
+    import tempfile
+    import time
+    from urllib.error import HTTPError
+
+    cache_path = Path(tempfile.gettempdir()) / "nuhi_open_meteo_causal_cache.json"
+    if not force_refresh and cache_path.exists():
+        age_sec = time.time() - cache_path.stat().st_mtime
+        if age_sec < 6 * 3600:
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if isinstance(cached, list) and len(cached) == len(NUHI_CITIES):
+                    return cached
+            except Exception:
+                pass
+
     lats = ",".join(str(CITY_INFO[c][2]) for c in NUHI_CITIES)
     lons = ",".join(str(CITY_INFO[c][3]) for c in NUHI_CITIES)
     params = urllib.parse.urlencode(
@@ -295,34 +310,36 @@ def _fetch_causal_hourly_open_meteo() -> list[dict[str, Any]]:
                     "shortwave_radiation",
                 ]
             ),
-            "past_days": 80,
+            "past_days": 64,
             "forecast_days": 0,
             "timezone": "Africa/Lagos",
-            # Unit parity with training data (build_daily_dataset.py used
-            # Open-Meteo archive defaults-for-training explicitly in ms/mm).
-            # Without wind_speed_unit=ms the forecast API returns km/h and
-            # wind_speed_* features / lags would be 3.6x too large.
-            "temperature_unit": "celsius",
-            "wind_speed_unit": "ms",
-            "precipitation_unit": "mm",
         }
     )
     url = f"https://api.open-meteo.com/v1/forecast?{params}"
-    import time
-    last_err = None
-    for attempt in range(4):
+    last_err: Exception | None = None
+    for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "NUHI-Operational-Forecast/2.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "NUHI-Research-Service/0.3"})
             with urllib.request.urlopen(req, timeout=25) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-            return [payload] if isinstance(payload, dict) else payload
+            blocks = [payload] if isinstance(payload, dict) else payload
+            try:
+                cache_path.write_text(json.dumps(blocks), encoding="utf-8")
+            except Exception:
+                pass
+            return blocks
+        except HTTPError as exc:
+            last_err = exc
+            if exc.code == 429:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                wait_s = min(15.0, float(retry_after)) if retry_after and retry_after.isdigit() else (2.5 * (attempt + 1))
+                time.sleep(wait_s)
+            else:
+                time.sleep(1.0 * (attempt + 1))
         except Exception as exc:
             last_err = exc
-            if "429" in str(exc):
-                time.sleep(min(60, 10 * (attempt + 1)))
-            else:
-                time.sleep(0.6 * (attempt + 1))
-    raise RuntimeError(f"Open-Meteo unreachable after 4 attempts: {last_err}")
+            time.sleep(1.0 * (attempt + 1))
+    raise RuntimeError(f"Open-Meteo unreachable after 3 attempts: {last_err}")
 
 
 def _engineer_city_daily(city_key: str, hourly_block: dict[str, Any]) -> pd.DataFrame:
@@ -621,7 +638,8 @@ def run_live_tomorrow_forecast(
         raw_blocks = _fetch_causal_hourly_open_meteo()
         city_frames = {c: _engineer_city_daily(c, blk) for c, blk in zip(NUHI_CITIES, raw_blocks)}
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Causal weather ingestion failed: {exc}") from exc
+        code = 429 if "429" in str(exc) else 502
+        raise HTTPException(status_code=code, detail=f"Causal weather ingestion failed: {exc}") from exc
 
     try:
         fc_df = _predict_ensemble_all_cities(bundle, city_frames)
