@@ -1,13 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "memory": 2048,
-      "includeFiles": "sim.html, scripts/heat_monitoring_env.py, reports/forecasting/**, reports/rl/**, reports/research_results_package/**"
-    }
-  },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.py" }
+    { "source": "/", "destination": "https://nuhi-api.onrender.com/sim" },
+    { "source": "/sim", "destination": "https://nuhi-api.onrender.com/sim" },
+    { "source": "/api/:path*", "destination": "https://nuhi-api.onrender.com/api/:path*" },
+    { "source": "/health/:path*", "destination": "https://nuhi-api.onrender.com/health/:path*" },
+    { "source": "/dashboard/:path*", "destination": "https://nuhi-api.onrender.com/dashboard/:path*" },
+    { "source": "/docs", "destination": "https://nuhi-api.onrender.com/docs" },
+    { "source": "/openapi.json", "destination": "https://nuhi-api.onrender.com/openapi.json" }
   ]
 }
