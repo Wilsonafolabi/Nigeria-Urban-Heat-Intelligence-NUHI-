@@ -4,6 +4,7 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2 \
     PORT=8001
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,12 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY . /app
 
 RUN pip install --no-cache-dir --upgrade pip && \
-    if [ -f services/nuhi_api/requirements.txt ]; then pip install --no-cache-dir -r services/nuhi_api/requirements.txt; fi && \
-    if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi && \
-    pip install --no-cache-dir fastapi "uvicorn[standard]" sqlalchemy "psycopg[binary]" psycopg2-binary langgraph langchain-groq groq python-dotenv pydantic
-
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
-    pip install --no-cache-dir numpy pandas lightgbm gymnasium stable-baselines3
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
+    pip install --no-cache-dir -r services/nuhi_api/requirements.txt && \
+    pip install --no-cache-dir langgraph langchain-groq groq psycopg2-binary
 
 EXPOSE 8001
 

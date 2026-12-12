@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: nuhi-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    envVars:
+      - key: NUHI_DATABASE_URL
+        value: sqlite:////tmp/nuhi.db
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"

@@ -35,6 +35,18 @@ app = FastAPI(
     version="0.3.0",
 )
 
+# Demo deployment allows cross-origin calls (e.g. Vercel frontend -> Render
+# backend). Restrict origins before any sensitive production use.
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 class ForecastRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

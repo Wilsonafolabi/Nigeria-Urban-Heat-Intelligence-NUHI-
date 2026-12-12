@@ -56,6 +56,19 @@ CITY_INFO: dict[str, tuple[str, str, float, float]] = {
 }
 
 
+class _LazyPPOMapping(dict):
+    """Mapping of policy name -> checkpoint path that loads PPO on first use."""
+
+    def __init__(self, paths: dict[str, Path]) -> None:
+        super().__init__(paths)
+        self._cache: dict[str, Any] = {}
+
+    def __getitem__(self, key: str) -> Any:
+        if key not in self._cache:
+            self._cache[key] = PPO.load(str(super().__getitem__(key)), device="cpu")
+        return self._cache[key]
+
+
 class TwoLayerLSTM(nn.Module):
     def __init__(self, input_size: int = 86, hidden_size: int = 64, num_layers: int = 2, dropout: float = 0.2) -> None:
         super().__init__()
@@ -137,9 +150,12 @@ class LiveModelBundle:
             tau_vec,
         )
 
-        self.ppo_models: dict[str, PPO] = {}
-        for zp in sorted((ROOT / "reports/rl/models").glob("*.zip")):
-            self.ppo_models[zp.stem] = PPO.load(str(zp), device="cpu")
+        # Lazy PPO loading: only the policy actually requested is loaded into
+        # memory (important on small cloud instances; eager loading of all
+        # ten checkpoints wasted hundreds of MB at startup).
+        self.ppo_models: Any = _LazyPPOMapping(
+            {zp.stem: zp for zp in sorted((ROOT / "reports/rl/models").glob("*.zip"))}
+        )
 
         ens_path = ROOT / "reports/forecasting/lstm_benchmark/lstm_lightgbm_ensemble_test_predictions_trainfit.csv"
         if not ens_path.exists():
