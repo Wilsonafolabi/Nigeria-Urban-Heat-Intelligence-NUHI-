@@ -212,8 +212,8 @@ class HeatMonitoringEnv(gym.Env):
         self.actual_max = a_max.to_numpy(dtype=np.float64)
         self.total_days = len(self.dates)
 
-        if self.total_days < 2:
-            raise ValueError("Dataset must contain at least 2 days.")
+        if self.total_days < 1:
+            raise ValueError("Dataset must contain at least 1 day.")
 
         self.norm_stats = norm_stats or NormalizationStats.fit(
             self.pred_mean, self.pred_max, self.tau_p90

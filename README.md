@@ -19,6 +19,39 @@ NUHI is a reproducible climate-AI and safe reinforcement learning benchmark span
     python scripts/heat_monitoring_env.py
     python scripts/evaluate_closed_loop_jev.py
 
+## Operational Modes
+
+- **Historical Research Replay**: use existing 2015–2021, 2022–2023, or 2024–2025 forecast CSV artifacts. These are genuine research outputs, not live observations.
+- **Model Forecast Demonstration**: replay existing LightGBM, LSTM, or 50/50 ensemble historical predictions.
+- **SYNTHETIC DEMO**: deterministic seasonal 2024 climate dynamics in `sim.html`. It is clearly not observed ERA5 or live weather data.
+- **LIVE FORECAST**: requires fresh Open-Meteo observations plus the complete 50/50 ensemble prerequisites. The live route reports missing dependencies instead of substituting models or values.
+
+## Running the 3D Interface
+
+From the `nuhi` directory:
+
+```powershell
+uvicorn services.nuhi_api.app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/sim`.
+
+## Tests
+
+```powershell
+python -m pytest services/nuhi_api/tests/test_nuhi_integrity.py services/nuhi_api/tests/test_jev_service.py -q
+```
+
+## Live 50/50 Ensemble Dependencies
+
+A genuine live ensemble requires:
+
+- `reports/forecasting/lstm_benchmark/models/lstm_refit_2010_2021.pt`
+- `reports/forecasting/lstm_benchmark/lstm_live_scaler.json`
+- Complete 30-day per-city feature sequences from fresh hourly observations
+
+The historical processed ERA5 CSV is needed for the historical API feature endpoint, but it is not a substitute for fresh live observations.
+
 ## Repository Structure
 - `data/metadata/` - ERA5 grid coordinates, city metadata, and ingestion manifests (2010-2025).
 - `scripts/` - Leakage-free forecasting pipelines (`train_lightgbm_corrected.py`, `run_oni_ablation_corrected.py`), standalone Gymnasium MDP (`heat_monitoring_env.py`), and closed-loop JEV evaluation (`evaluate_closed_loop_jev.py`).

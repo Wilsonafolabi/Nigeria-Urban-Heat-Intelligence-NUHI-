@@ -191,10 +191,18 @@ def _fetch_causal_hourly_open_meteo() -> list[dict[str, Any]]:
         }
     )
     url = f"https://api.open-meteo.com/v1/forecast?{params}"
-    req = urllib.request.Request(url, headers={"User-Agent": "NUHI-Operational-Forecast/2.0"})
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
-    return [payload] if isinstance(payload, dict) else payload
+    import time
+    last_err = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "NUHI-Operational-Forecast/2.0"})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            return [payload] if isinstance(payload, dict) else payload
+        except Exception as exc:
+            last_err = exc
+            time.sleep(0.6 * (attempt + 1))
+    raise RuntimeError(f"Open-Meteo unreachable after 3 attempts: {last_err}")
 
 
 def _engineer_city_daily(city_key: str, hourly_block: dict[str, Any]) -> pd.DataFrame:
@@ -325,11 +333,13 @@ def _predict_ensemble_all_cities(bundle: LiveModelBundle, city_frames: dict[str,
         ens_max = 0.5 * lgb_pred_max + 0.5 * lstm_pred_max
         model_tag = "50/50 LightGBM + PyTorch LSTM Ensemble"
     else:
-        lstm_pred_mean = lgb_pred_mean
-        lstm_pred_max = lgb_pred_max
-        ens_mean = lgb_pred_mean
-        ens_max = lgb_pred_max
-        model_tag = "LightGBM Corrected Operational Model"
+        missing = []
+        lstm_dir = ROOT / "reports" / "forecasting" / "lstm_benchmark"
+        if bundle.lstm_scaler is None:
+            missing.append(str(lstm_dir / "lstm_live_scaler.json"))
+        if bundle.lstm_model is None:
+            missing.append(str(lstm_dir / "models" / "lstm_refit_2010_2021.pt"))
+        raise RuntimeError("50/50 live ensemble unavailable; missing required artifact(s): " + ", ".join(missing))
 
     target_date_str = str(lgb_df["target_date"].iloc[0])[:10]
     obs_date_str = str(lgb_df["date"].iloc[0])[:10]
@@ -369,6 +379,10 @@ def _build_orm_instance(model_cls: Any, candidate_fields: dict[str, Any]) -> Any
     return model_cls(**filtered)
 
 
+def _env_ready_df(df: pd.DataFrame) -> pd.DataFrame:
+    return df
+
+
 @router.post("/api/v1/pipeline/run-live")
 def run_live_tomorrow_forecast(
     total_units: int = 7,
@@ -388,9 +402,12 @@ def run_live_tomorrow_forecast(
     fc_df = _predict_ensemble_all_cities(bundle, city_frames)
     bundle.latest_live_fc_df = fc_df.copy()
 
-    policy_key = policy_name if policy_name in bundle.ppo_models else "ppo_heat_monitoring_fairness_aware"
+    if policy_name not in bundle.ppo_models:
+        raise HTTPException(status_code=422, detail=f"Unknown PPO policy: {policy_name}")
+    policy_key = policy_name
+
     env = HeatMonitoringEnv(
-        forecast_df=fc_df,
+        forecast_df=_env_ready_df(fc_df),
         thresholds_df=bundle.thresh_df,
         daily_budget=total_units,
         episode_length=None,
@@ -426,9 +443,10 @@ def run_live_tomorrow_forecast(
         "expected_units": total_units,
         "city_cap": city_cap,
         "jev_intervention": bool(info.get("intervention", False)),
-        "jev_l1_drift": int(info.get("l1_drift", 0)),
-        "post_budget_violation": int(info.get("post_budget_violation", 0)),
-        "post_city_cap_violation": int(info.get("post_city_cap_violation", 0)),
+        "raw_ppo_allocated_units": [int(v) for v in info["proposed_allocation"]],
+        "jev_corrected_allocated_units": [int(v) for v in alloc],
+        "final_verified_allocated_units": [int(v) for v in alloc],
+        "total_units": total_units,
     }
 
     run_id: Any = int(now_utc.timestamp())
@@ -549,7 +567,9 @@ def run_live_tomorrow_forecast(
         "rl_policy": policy_key,
         "jev_verdict": "PASS" if jev_passed else "FAIL",
         "jev_intervention": bool(info.get("intervention", False)),
-        "total_units": total_units,
+        "raw_ppo_allocated_units": [int(v) for v in info["proposed_allocation"]],
+        "jev_corrected_allocated_units": [int(v) for v in alloc],
+        "final_verified_allocated_units": [int(v) for v in alloc],
         "cities": sorted(cities_out, key=lambda r: r["predicted_max"], reverse=True),
     }
 
@@ -853,9 +873,11 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
             }
         )
 
-    policy_key = policy_name if policy_name in bundle.ppo_models else "ppo_heat_monitoring_fairness_aware"
+    if policy_name not in bundle.ppo_models:
+        raise HTTPException(status_code=422, detail=f"Unknown PPO policy: {policy_name}")
+    policy_key = policy_name
     env = HeatMonitoringEnv(
-        forecast_df=fc_df,
+        forecast_df=_env_ready_df(fc_df),
         thresholds_df=bundle.thresh_df,
         daily_budget=budget,
         episode_length=None,
@@ -872,7 +894,8 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
     obs, _ = env.reset(seed=42)
     rows, rewards, ginis, interventions, drifts = [], [], [], [], []
     last_alloc = np.zeros(len(NUHI_CITIES), dtype=np.int64)
-    for t in range(env.total_days):
+    max_steps = 1 if forecast_source == 'live_tomorrow' else env.total_days
+    for t in range(max_steps):
         action, _ = bundle.ppo_models[policy_key].predict(obs, deterministic=True)
         obs, _, terminated, truncated, info = env.step(action)
         alloc = info["executed_allocation"]
@@ -901,7 +924,7 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
 
     # Compute live tomorrow allocation under current policy/budget/shock/JEV settings for the left-panel card
     live_env = HeatMonitoringEnv(
-        forecast_df=live_df,
+        forecast_df=_env_ready_df(live_df),
         thresholds_df=bundle.thresh_df,
         daily_budget=budget,
         episode_length=None,
@@ -919,55 +942,77 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
     _, _, _, _, l_info = live_env.step(l_act)
     live_alloc = l_info["executed_allocation"] if forecast_source != "live_tomorrow" else last_alloc
 
+    selected_alloc = np.asarray(last_alloc, dtype=np.int64);
+
     jev_ok = bool(
-        int(np.sum(live_alloc)) == budget
-        and int(l_info.get("post_budget_violation", 0)) == 0
-        and int(l_info.get("post_city_cap_violation", 0)) == 0
+        int(np.sum(selected_alloc)) == budget
+        and int(info.get("post_budget_violation", 0)) == 0
+        and int(info.get("post_city_cap_violation", 0)) == 0
+        and int(info.get("post_fairness_floor_violation", 0)) == 0
     )
 
     cities_list = []
-    for i, r in live_df.iterrows():
-        p_mean = round(float(r["predicted_temperature_2m_mean_next_day"]) + 0.75 * heat_shock_c, 2)
-        p_max = round(float(r["predicted_temperature_2m_max_next_day"]) + heat_shock_c, 2)
-        tau = float(r["threshold_p90_c"])
+    for i, city in enumerate(NUHI_CITIES):
+        if forecast_source == "live_tomorrow":
+            row = live_df[live_df["city_key"] == city].iloc[0]
+        else:
+            row = fc_df[fc_df["city_key"] == city].iloc[-1]
+        p_mean = round(float(row["predicted_temperature_2m_mean_next_day"]), 2)
+        p_max = round(float(row["predicted_temperature_2m_max_next_day"]), 2)
+        tau = float(row["threshold_p90_c"] if "threshold_p90_c" in row else bundle.tau_map[city])
         prob = round(1.0 / (1.0 + math.exp(-1.4 * (p_max - tau))), 4)
         risk = "HIGH" if p_max >= tau else ("MODERATE" if prob >= 0.35 else "LOW")
-        cities_list.append(
-            {
-                "city_key": r["city_key"],
-                "city_name": r["city_name"],
-                "region": r["region"],
-                "predicted_mean": p_mean,
-                "predicted_max": p_max,
-                "threshold_p90_c": round(tau, 2),
-                "heatwave_prob": prob,
-                "risk_tier": risk,
-                "allocated_units": int(live_alloc[i]),
-            }
-        )
+        city_meta = CITY_INFO[city]
+        cities_list.append({
+            "city_key": city,
+            "city_name": city_meta[0],
+            "region": city_meta[1],
+            "predicted_mean": p_mean,
+            "predicted_max": p_max,
+            "threshold_p90_c": round(tau, 2),
+            "heatwave_prob": prob,
+            "risk_tier": risk,
+            "raw_ppo_allocation": int(info["proposed_allocation"][i]),
+            "jev_corrected_allocation": int(info["executed_allocation"][i]),
+            "allocated_units": int(selected_alloc[i]),
+        })
     cities_list.sort(key=lambda x: x["predicted_max"], reverse=True)
 
     cum = info["cumulative_allocation"]
     buf = io.StringIO()
     pd.DataFrame(rows).to_csv(buf, index=False)
+    target_date = str(info["date"])
+    if forecast_source == "live_tomorrow":
+        observed_cutoff = str(live_df["observed_cutoff_date"].iloc[0])
+        model_tag = str(live_df["model_tag"].iloc[0])
+        mode = "LIVE FORECAST"
+    else:
+        observed_cutoff = (
+            pd.Timestamp(target_date) - pd.Timedelta(days=1)
+        ).strftime("%Y-%m-%d")
+        model_tag = f"Historical model replay: {forecast_source}"
+        mode = "HISTORICAL RESEARCH REPLAY"
+
     return {
-        "target_date": str(live_df["forecast_date"].iloc[0]),
-        "observed_cutoff_date": str(live_df["observed_cutoff_date"].iloc[0]),
-        "model_tag": str(live_df["model_tag"].iloc[0]),
+        "mode": mode,
+        "target_date": target_date,
+        "observed_cutoff_date": observed_cutoff,
+        "model_tag": model_tag,
+        "rl_policy": policy_key,
         "jev_verdict": "PASS" if jev_ok else "FAIL",
-        "cities": cities_list,
-        "metrics": {
-            "policy": policy_key,
-            "forecast_source": forecast_source,
-            "budget": budget,
-            "heat_shock_c": round(heat_shock_c, 2),
-            "jev_shield": jev_shield,
-            "mean_r_base": round(float(np.mean(rewards)), 4),
-            "mean_gini": round(float(np.mean(ginis)), 4),
-            "intervention_rate": round(float(np.mean(interventions)) * 100.0, 1),
-            "mean_l1_drift": round(float(np.mean(drifts)), 3),
-            "min_city_units": int(np.min(cum)),
-            "max_city_units": int(np.max(cum)),
+        "jev_intervention": bool(info.get("intervention", False)),
+        "raw_ppo_allocated_units": [int(v) for v in info["proposed_allocation"]],
+        "jev_corrected_allocated_units": [int(v) for v in info["executed_allocation"]],
+        "final_verified_allocated_units": [int(v) for v in selected_alloc],
+        "cumulative_allocated_units": [int(v) for v in cum],
+        "jev_audit": {
+            key: int(info[key]) if key in info and isinstance(info[key], (np.integer, int, float)) else info.get(key)
+            for key in (
+                "floor_target", "pre_budget_violation", "post_budget_violation",
+                "pre_city_cap_violation", "post_city_cap_violation",
+                "pre_fairness_floor_violation", "post_fairness_floor_violation",
+                "intervention", "l1_drift",
+            )
         },
-        "csv": buf.getvalue(),
+        "cities": cities_list,
     }

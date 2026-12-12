@@ -236,7 +236,9 @@ class AllocationService:
             deterministic=True,
         )
 
-        allocation = self.allocate(action)
+        raw_allocation = self.allocate(action)
+        city_cap = max(2, int(np.ceil(BUDGET / 4.0)))
+        allocation, jev_audit = self.apply_jev(raw_allocation, previous, elapsed_day=1, city_cap=city_cap)
 
         high_risk = forecast_risk >= HIGH_RISK_THRESHOLD
         high_risk_count = int(high_risk.sum())
@@ -259,6 +261,8 @@ class AllocationService:
                 "training_p90_threshold": float(thresholds[i]),
                 "forecast_risk": float(forecast_risk[i]),
                 "previous_allocation": int(previous[i]),
+                "raw_ppo_allocation": int(raw_allocation[i]),
+                "jev_corrected_allocation": int(allocation[i]),
                 "allocated_units": int(allocation[i]),
                 "high_risk": bool(high_risk[i]),
             })
@@ -272,6 +276,58 @@ class AllocationService:
             "fairness_penalty": float(penalty),
             "model": MODEL_FILE.name,
             "observation_size": int(observation.size),
+            "raw_ppo_allocation": [int(v) for v in raw_allocation],
+            "jev_corrected_allocation": [int(v) for v in allocation],
+            "final_verified_allocation": [int(v) for v in allocation],
+            "jev_audit": jev_audit,
+        }
+
+    @staticmethod
+    def apply_jev(proposed, cumulative_before=None, elapsed_day=1, city_cap=2):
+        """Deterministic JEV projection preserving budget and city cap."""
+        a = np.clip(np.asarray(proposed, dtype=np.int64).reshape(-1), 0, city_cap)
+        cumulative_before = (
+            np.zeros(N_CITIES, dtype=np.int64)
+            if cumulative_before is None
+            else np.asarray(cumulative_before, dtype=np.int64).reshape(-1)
+        )
+        if cumulative_before.size != N_CITIES:
+            raise ValueError("Cumulative allocation must contain exactly 14 values.")
+
+        original = np.asarray(proposed, dtype=np.int64).reshape(-1)
+        pre_budget = int(original.sum() != BUDGET or np.any(original < 0))
+        pre_cap = int(np.any(original > city_cap))
+        floor_target = int(np.floor((0.50 * BUDGET * elapsed_day) / N_CITIES))
+
+        while int(a.sum()) > BUDGET:
+            eligible = np.where(a > 0)[0]
+            if not len(eligible):
+                break
+            surplus = (cumulative_before[eligible] + a[eligible]) - floor_target
+            chosen = eligible[np.lexsort((eligible, -surplus))[0]]
+            a[chosen] -= 1
+
+        while int(a.sum()) < BUDGET:
+            eligible = np.where(a < city_cap)[0]
+            if not len(eligible):
+                break
+            deficit = floor_target - (cumulative_before[eligible] + a[eligible])
+            chosen = eligible[np.lexsort((eligible, -deficit))[0]]
+            a[chosen] += 1
+
+        post_budget = int(a.sum() != BUDGET or np.any(a < 0))
+        post_cap = int(np.any(a > city_cap))
+        post_floor = int(np.any((cumulative_before + a) < floor_target))
+
+        return a, {
+            "floor_target": floor_target,
+            "pre_budget_violation": pre_budget,
+            "pre_city_cap_violation": pre_cap,
+            "post_budget_violation": post_budget,
+            "post_city_cap_violation": post_cap,
+            "post_fairness_floor_violation": post_floor,
+            "intervention": int(np.any(a != original) or pre_budget or pre_cap),
+            "l1_drift": int(np.abs(a - original).sum()),
         }
 
 
