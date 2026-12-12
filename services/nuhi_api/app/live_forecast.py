@@ -22,7 +22,14 @@ from sqlalchemy.orm import Session
 from stable_baselines3 import PPO
 
 from . import database as db_mod
-from .database import get_db
+def _get_session():
+    from sqlalchemy.orm import sessionmaker
+    sess_cls = getattr(db_mod, "SessionLocal", None) or sessionmaker(bind=db_mod.engine)
+    db = sess_cls()
+    try:
+        yield db
+    finally:
+        db.close()
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = ROOT / "scripts"
@@ -366,7 +373,7 @@ def _build_orm_instance(model_cls: Any, candidate_fields: dict[str, Any]) -> Any
 def run_live_tomorrow_forecast(
     total_units: int = 7,
     policy_name: str = "ppo_heat_monitoring_fairness_aware",
-    db: Session = Depends(get_db),
+    db: Any = Depends(_get_session),
 ) -> dict[str, Any]:
     bundle = get_bundle()
     total_units = max(1, min(28, int(total_units)))
@@ -553,15 +560,259 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
     sim_path = ROOT / "sim.html"
     if not sim_path.exists():
         raise HTTPException(status_code=404, detail="sim.html not found in repository root.")
-    from launch_gym_webgl import build_ui_html  # noqa: E402
 
-    html = build_ui_html(sim_path.read_text(encoding="utf-8"), list(bundle.ppo_models.keys()))
-    html = html.replace(
-        '<option value="ensemble" selected>50/50 LGBM+LSTM</option>',
-        '<option value="live_tomorrow">Live Causal Forecast (Tomorrow)</option>\n        <option value="ensemble" selected>50/50 LGBM+LSTM (Test)</option>',
-        1,
+    raw_html = sim_path.read_text(encoding="utf-8")
+    model_names = list(bundle.ppo_models.keys())
+    options_html = "\n".join(
+        f'<option value="{m}" {"selected" if m == "ppo_heat_monitoring_fairness_aware" else ""}>{m}</option>'
+        for m in model_names
     )
-    return HTMLResponse(content=html)
+
+    unified_hud = f"""
+<!-- LEFT PANEL: LIVE TOMORROW FORECAST & CITY ALLOCATION -->
+<div id="nuhi-forecast-hud" style="position:fixed;top:54px;left:14px;z-index:9999;width:365px;max-height:calc(100vh - 72px);overflow-y:auto;background:rgba(10,15,28,0.94);backdrop-filter:blur(12px);border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:13px 15px;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+    <div>
+      <div style="font-weight:700;color:#38bdf8;letter-spacing:0.03em;font-size:11px;text-transform:uppercase;">Tomorrow's Forecast & Allocation</div>
+      <div id="fc-date-sub" style="font-size:10px;color:#94a3b8;">Loading causal Open-Meteo data...</div>
+    </div>
+    <span id="fc-jev-badge" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:700;">JEV: PASS</span>
+  </div>
+
+  <div style="display:flex;gap:6px;margin-bottom:10px;">
+    <select id="fc-city-select" style="flex:1;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:5px 8px;font-size:12px;font-weight:600;"></select>
+    <button id="fc-refresh-btn" type="button" title="Re-fetch live causal observations" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;">? Live</button>
+  </div>
+
+  <!-- Selected City Hero Readout -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">Predicted T_mean</div>
+      <div id="hero-tmean" style="font-size:18px;font-weight:700;color:#f8fafc;">--.-?C</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">Predicted T_max</div>
+      <div id="hero-tmax" style="font-size:18px;font-weight:700;color:#fb923c;">--.-?C</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">PPO Allocation (JEV)</div>
+      <div id="hero-units" style="font-size:15px;font-weight:700;color:#34d399;">- units</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">P90 Threshold / Risk</div>
+      <div id="hero-risk" style="font-size:12px;font-weight:700;color:#e2e8f0;margin-top:2px;">--.-?C ? --</div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+    <span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;">All 14 Cities (Click Row to Inspect)</span>
+    <span id="fc-model-tag" style="font-size:10px;color:#64748b;">50/50 LGBM+LSTM</span>
+  </div>
+
+  <div style="max-height:220px;overflow-y:auto;border:1px solid #1e293b;border-radius:8px;">
+    <table style="width:100%;border-collapse:collapse;text-align:left;font-size:11px;">
+      <thead style="position:sticky;top:0;background:#0f172a;color:#94a3b8;">
+        <tr>
+          <th style="padding:5px 7px;">City</th>
+          <th style="padding:5px 6px;">T_mean</th>
+          <th style="padding:5px 6px;">T_max</th>
+          <th style="padding:5px 6px;">Units</th>
+        </tr>
+      </thead>
+      <tbody id="fc-all-cities-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- RIGHT PANEL: 3D SIMULATION & RL POLICY CONTROLS -->
+<div id="gym-live-hud" style="position:fixed;top:54px;right:14px;z-index:9999;width:320px;background:rgba(10,15,28,0.94);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.45);border-radius:14px;padding:12px 14px;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <div style="font-weight:700;color:#34d399;letter-spacing:0.03em;font-size:11px;text-transform:uppercase;">3D Policy & Safety Controls</div>
+    <span id="gym-status-pill" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;">ACTIVE</span>
+  </div>
+
+  <div style="margin-bottom:7px;">
+    <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Trained PPO Policy ({len(model_names)} Loaded)</label>
+    <select id="gym-policy" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+      {options_html}
+    </select>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+    <div>
+      <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Forecast Mode</label>
+      <select id="gym-fc" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+        <option value="live_tomorrow" selected>Live Tomorrow (Causal)</option>
+        <option value="ensemble">50/50 LGBM+LSTM (Test)</option>
+        <option value="lightgbm">LightGBM Corrected</option>
+        <option value="lstm">PyTorch LSTM (Refit)</option>
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">JEV Safety Shield</label>
+      <select id="gym-jev" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+        <option value="true" selected>JEV Enforced</option>
+        <option value="false">Off (Unshielded)</option>
+      </select>
+    </div>
+  </div>
+
+  <div style="margin-bottom:7px;">
+    <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+      <span style="color:#94a3b8;">Daily Unit Budget (B)</span>
+      <strong id="gym-budget-val" style="color:#38bdf8;">7 units/day</strong>
+    </div>
+    <input id="gym-budget" type="range" min="3" max="14" step="1" value="7" style="width:100%;accent-color:#38bdf8;cursor:pointer;" />
+  </div>
+
+  <div style="margin-bottom:9px;">
+    <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+      <span style="color:#94a3b8;">Heatwave Anomaly Shock</span>
+      <strong id="gym-shock-val" style="color:#fb923c;">+0.0 ?C</strong>
+    </div>
+    <input id="gym-shock" type="range" min="0" max="4" step="0.5" value="0" style="width:100%;accent-color:#fb923c;cursor:pointer;" />
+  </div>
+
+  <div style="background:rgba(15,23,42,0.9);border:1px solid #1e293b;border-radius:8px;padding:7px 9px;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:11px;">
+    <div><span style="color:#64748b;">Reward R:</span> <strong id="m-reward" style="color:#34d399;">--</strong></div>
+    <div><span style="color:#64748b;">Daily Gini:</span> <strong id="m-gini">--</strong></div>
+    <div><span style="color:#64748b;">JEV Overrides:</span> <strong id="m-int" style="color:#fbbf24;">--</strong></div>
+    <div><span style="color:#64748b;">City Units:</span> <strong id="m-range">--</strong></div>
+  </div>
+</div>
+
+<script>
+(function() {{
+  function hideCsvPrompts() {{
+    document.querySelectorAll("button, label, div, span").forEach(el => {{
+      if (el.children.length === 0 && /upload.*csv|drop.*csv/i.test(el.textContent || "")) {{
+        const box = el.closest("button, label") || el;
+        box.style.display = "none";
+      }}
+    }});
+  }}
+
+  const elPolicy   = document.getElementById("gym-policy");
+  const elFc       = document.getElementById("gym-fc");
+  const elJev      = document.getElementById("gym-jev");
+  const elBudget   = document.getElementById("gym-budget");
+  const elShock    = document.getElementById("gym-shock");
+  const lblB       = document.getElementById("gym-budget-val");
+  const lblS       = document.getElementById("gym-shock-val");
+  const pill       = document.getElementById("gym-status-pill");
+  const elCitySel  = document.getElementById("fc-city-select");
+  const elRefresh  = document.getElementById("fc-refresh-btn");
+
+  let latestCities = [];
+  let selectedCity = "lagos";
+
+  function renderSelectedCityCard() {{
+    if (!latestCities.length) return;
+    const item = latestCities.find(c => c.city_key === selectedCity) || latestCities[0];
+    selectedCity = item.city_key;
+    if (elCitySel.value !== selectedCity) elCitySel.value = selectedCity;
+
+    document.getElementById("hero-tmean").textContent = `${{item.predicted_mean.toFixed(2)}}?C`;
+    document.getElementById("hero-tmax").textContent  = `${{item.predicted_max.toFixed(2)}}?C`;
+    document.getElementById("hero-units").textContent = `${{item.allocated_units}} unit${{item.allocated_units === 1 ? "" : "s"}}`;
+    document.getElementById("hero-risk").textContent  = `${{item.threshold_p90_c.toFixed(1)}}?C ? ${{item.risk_tier}}`;
+
+    const tbody = document.getElementById("fc-all-cities-tbody");
+    tbody.innerHTML = latestCities.map(c => {{
+      const active = c.city_key === selectedCity;
+      return `<tr data-city="${{c.city_key}}" style="cursor:pointer;border-bottom:1px solid #1e293b;background:${{active ? "rgba(56,189,248,0.18)" : "transparent"}};">
+        <td style="padding:5px 7px;font-weight:${{active ? "700" : "500"}};color:${{active ? "#38bdf8" : "#e2e8f0"}};">${{c.city_name}}</td>
+        <td style="padding:5px 6px;">${{c.predicted_mean.toFixed(1)}}?C</td>
+        <td style="padding:5px 6px;color:#fb923c;font-weight:600;">${{c.predicted_max.toFixed(1)}}?C</td>
+        <td style="padding:5px 6px;color:#34d399;font-weight:700;">${{c.allocated_units}}</td>
+      </tr>`;
+    }}).join("");
+
+    tbody.querySelectorAll("tr").forEach(tr => {{
+      tr.addEventListener("click", () => {{
+        selectedCity = tr.getAttribute("data-city");
+        renderSelectedCityCard();
+      }});
+    }});
+  }}
+
+  async function runLiveStep(forceRefresh = false) {{
+    pill.textContent = "RUNNING MODEL...";
+    pill.style.color = "#fbbf24";
+    const payload = {{
+      policy: elPolicy.value,
+      forecast_source: elFc.value,
+      budget: parseInt(elBudget.value, 10),
+      heat_shock_c: parseFloat(elShock.value),
+      jev_shield: elJev.value === "true",
+      force_refresh: Boolean(forceRefresh)
+    }};
+    lblB.textContent = `${{payload.budget}} units/day`;
+    lblS.textContent = `+${{payload.heat_shock_c.toFixed(1)}} ?C`;
+
+    try {{
+      const res = await fetch("/api/simulate", {{
+        method: "POST",
+        headers: {{ "Content-Type": "application/json" }},
+        body: JSON.stringify(payload)
+      }});
+      const data = await res.json();
+      const m = data.metrics;
+      document.getElementById("m-reward").textContent = m.mean_r_base.toFixed(4);
+      document.getElementById("m-gini").textContent   = m.mean_gini.toFixed(4);
+      document.getElementById("m-int").textContent    = `${{m.intervention_rate.toFixed(1)}}%`;
+      document.getElementById("m-range").textContent  = `${{m.min_city_units}}?${{m.max_city_units}}`;
+
+      if (data.cities && data.cities.length) {{
+        latestCities = data.cities;
+        if (!elCitySel.options.length) {{
+          elCitySel.innerHTML = latestCities.map(c =>
+            `<option value="${{c.city_key}}" ${{c.city_key === selectedCity ? "selected" : ""}}>${{c.city_name}} (${{c.region}})</option>`
+          ).join("");
+        }}
+        document.getElementById("fc-date-sub").textContent = `Target: ${{data.target_date}} ? Obs Cutoff: ${{data.observed_cutoff_date}}`;
+        document.getElementById("fc-model-tag").textContent = data.model_tag || "50/50 LGBM+LSTM";
+        const badge = document.getElementById("fc-jev-badge");
+        badge.textContent = `JEV: ${{data.jev_verdict || "PASS"}}`;
+        badge.style.color = data.jev_verdict === "PASS" ? "#6ee7b7" : "#fca5a5";
+        renderSelectedCityCard();
+      }}
+
+      const input = document.getElementById("csv-file-input");
+      if (input && data.csv) {{
+        const file = new File([data.csv], `${{m.policy}}_${{m.forecast_source}}.csv`, {{ type: "text/csv" }});
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new Event("change", {{ bubbles: true }}));
+      }}
+      pill.textContent = "LIVE MODEL SYNCED";
+      pill.style.color = "#6ee7b7";
+    }} catch (err) {{
+      pill.textContent = "ERROR";
+      pill.style.color = "#fca5a5";
+      console.error(err);
+    }}
+  }}
+
+  elCitySel.addEventListener("change", () => {{
+    selectedCity = elCitySel.value;
+    renderSelectedCityCard();
+  }});
+  elRefresh.addEventListener("click", () => runLiveStep(true));
+  [elPolicy, elFc, elJev, elBudget, elShock].forEach(el => el.addEventListener("change", () => runLiveStep(false)));
+  elBudget.addEventListener("input", () => {{ lblB.textContent = `${{elBudget.value}} units/day`; }});
+  elShock.addEventListener("input", () => {{ lblS.textContent = `+${{parseFloat(elShock.value).toFixed(1)}} ?C`; }});
+
+  window.addEventListener("DOMContentLoaded", () => {{
+    hideCsvPrompts();
+    setTimeout(() => runLiveStep(false), 200);
+  }});
+}})();
+</script>
+</body>
+"""
+    return HTMLResponse(content=raw_html.replace("</body>", unified_hud, 1))
 
 
 @router.post("/api/simulate")
@@ -569,18 +820,21 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
     bundle = get_bundle()
     params = await request.json()
     policy_name = params.get("policy", "ppo_heat_monitoring_fairness_aware")
-    forecast_source = params.get("forecast_source", "ensemble")
+    forecast_source = params.get("forecast_source", "live_tomorrow")
     budget = max(1, min(28, int(params.get("budget", 7))))
     heat_shock_c = float(np.clip(float(params.get("heat_shock_c", 0.0)), -2.0, 6.0))
     jev_shield = bool(params.get("jev_shield", True))
+    force_refresh = bool(params.get("force_refresh", False))
     city_cap = max(2, int(math.ceil(budget / 4.0)))
 
+    if bundle.latest_live_fc_df is None or force_refresh:
+        raw_blocks = _fetch_causal_hourly_open_meteo()
+        city_frames = {c: _engineer_city_daily(c, blk) for c, blk in zip(NUHI_CITIES, raw_blocks)}
+        bundle.latest_live_fc_df = _predict_ensemble_all_cities(bundle, city_frames)
+
+    live_df = bundle.latest_live_fc_df.copy()
     if forecast_source == "live_tomorrow":
-        if bundle.latest_live_fc_df is None:
-            raw_blocks = _fetch_causal_hourly_open_meteo()
-            city_frames = {c: _engineer_city_daily(c, blk) for c, blk in zip(NUHI_CITIES, raw_blocks)}
-            bundle.latest_live_fc_df = _predict_ensemble_all_cities(bundle, city_frames)
-        fc_df = bundle.latest_live_fc_df.copy()
+        fc_df = live_df.copy()
     else:
         df = bundle.hist_ens_df.copy()
         if forecast_source == "lightgbm" and "lgb_max" in df.columns:
@@ -617,10 +871,12 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
 
     obs, _ = env.reset(seed=42)
     rows, rewards, ginis, interventions, drifts = [], [], [], [], []
+    last_alloc = np.zeros(len(NUHI_CITIES), dtype=np.int64)
     for t in range(env.total_days):
         action, _ = bundle.ppo_models[policy_key].predict(obs, deterministic=True)
         obs, _, terminated, truncated, info = env.step(action)
         alloc = info["executed_allocation"]
+        last_alloc = alloc
         rewards.append(info["base_reward"])
         x = np.sort(np.asarray(alloc, dtype=np.float64))
         s = float(np.sum(x))
@@ -643,10 +899,63 @@ async def simulate_3d_webgl(request: Request) -> dict[str, Any]:
         if terminated or truncated:
             break
 
+    # Compute live tomorrow allocation under current policy/budget/shock/JEV settings for the left-panel card
+    live_env = HeatMonitoringEnv(
+        forecast_df=live_df,
+        thresholds_df=bundle.thresh_df,
+        daily_budget=budget,
+        episode_length=None,
+        random_start=False,
+        jev_shield=jev_shield,
+        city_cap=city_cap,
+        norm_stats=bundle.norm_stats,
+    )
+    if abs(heat_shock_c) > 1e-6:
+        live_env.pred_max = live_env.pred_max + heat_shock_c
+        live_env.actual_max = live_env.actual_max + heat_shock_c
+        live_env.pred_mean = live_env.pred_mean + 0.75 * heat_shock_c
+    l_obs, _ = live_env.reset(seed=42)
+    l_act, _ = bundle.ppo_models[policy_key].predict(l_obs, deterministic=True)
+    _, _, _, _, l_info = live_env.step(l_act)
+    live_alloc = l_info["executed_allocation"] if forecast_source != "live_tomorrow" else last_alloc
+
+    jev_ok = bool(
+        int(np.sum(live_alloc)) == budget
+        and int(l_info.get("post_budget_violation", 0)) == 0
+        and int(l_info.get("post_city_cap_violation", 0)) == 0
+    )
+
+    cities_list = []
+    for i, r in live_df.iterrows():
+        p_mean = round(float(r["predicted_temperature_2m_mean_next_day"]) + 0.75 * heat_shock_c, 2)
+        p_max = round(float(r["predicted_temperature_2m_max_next_day"]) + heat_shock_c, 2)
+        tau = float(r["threshold_p90_c"])
+        prob = round(1.0 / (1.0 + math.exp(-1.4 * (p_max - tau))), 4)
+        risk = "HIGH" if p_max >= tau else ("MODERATE" if prob >= 0.35 else "LOW")
+        cities_list.append(
+            {
+                "city_key": r["city_key"],
+                "city_name": r["city_name"],
+                "region": r["region"],
+                "predicted_mean": p_mean,
+                "predicted_max": p_max,
+                "threshold_p90_c": round(tau, 2),
+                "heatwave_prob": prob,
+                "risk_tier": risk,
+                "allocated_units": int(live_alloc[i]),
+            }
+        )
+    cities_list.sort(key=lambda x: x["predicted_max"], reverse=True)
+
     cum = info["cumulative_allocation"]
     buf = io.StringIO()
     pd.DataFrame(rows).to_csv(buf, index=False)
     return {
+        "target_date": str(live_df["forecast_date"].iloc[0]),
+        "observed_cutoff_date": str(live_df["observed_cutoff_date"].iloc[0]),
+        "model_tag": str(live_df["model_tag"].iloc[0]),
+        "jev_verdict": "PASS" if jev_ok else "FAIL",
+        "cities": cities_list,
         "metrics": {
             "policy": policy_key,
             "forecast_source": forecast_source,
