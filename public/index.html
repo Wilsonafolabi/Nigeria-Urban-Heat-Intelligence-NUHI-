@@ -2729,5 +2729,358 @@
       }
     };
   </script>
+
+<!-- LEFT PANEL: LIVE TOMORROW FORECAST & CITY ALLOCATION -->
+<div id="nuhi-forecast-hud" style="position:fixed;top:54px;left:14px;z-index:9999;width:365px;max-height:calc(100vh - 72px);overflow-y:auto;background:rgba(10,15,28,0.94);backdrop-filter:blur(12px);border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:13px 15px;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+    <div>
+      <div style="font-weight:700;color:#38bdf8;letter-spacing:0.03em;font-size:11px;text-transform:uppercase;">Tomorrow's Forecast & Allocation</div>
+      <div id="fc-date-sub" style="font-size:10px;color:#94a3b8;">Loading causal Open-Meteo data...</div>
+    </div>
+    <span id="fc-jev-badge" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:700;">JEV: PASS</span>
+    <button id="fc-collapse-btn" type="button" title="Hide forecast panel" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;width:28px;height:28px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">&#9662;</button>
+  </div>
+  <div id="fc-panel-body">
+  <div style="display:flex;gap:6px;margin-bottom:10px;">
+    <select id="fc-city-select" style="flex:1;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:5px 8px;font-size:12px;font-weight:600;"></select>
+    <button id="fc-refresh-btn" type="button" title="Re-fetch live causal observations" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;">Live</button>
+  </div>
+
+  <!-- Selected City Hero Readout -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">Predicted T_mean</div>
+      <div id="hero-tmean" style="font-size:18px;font-weight:700;color:#f8fafc;">--.-°C</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">Predicted T_max</div>
+      <div id="hero-tmax" style="font-size:18px;font-weight:700;color:#fb923c;">--.-°C</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">PPO Allocation (JEV)</div>
+      <div id="hero-units" style="font-size:15px;font-weight:700;color:#34d399;">- units</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.92);border:1px solid #1e293b;border-radius:9px;padding:8px 10px;">
+      <div style="font-size:10px;color:#94a3b8;">P90 Threshold / Risk</div>
+      <div id="hero-risk" style="font-size:12px;font-weight:700;color:#e2e8f0;margin-top:2px;">--.-°C | --</div>
+    </div>
+  </div>
+  <div id="hero-range" style="font-size:10px;color:#94a3b8;margin:-4px 0 5px 0;">80% interval: --</div>
+  <div id="hero-why" style="font-size:10px;color:#cbd5e1;background:rgba(15,23,42,0.9);border:1px solid #1e293b;border-radius:8px;padding:6px 8px;margin-bottom:9px;">Select a city to see why it received this allocation.</div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+    <span style="font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;">All 14 Cities (Click Row to Inspect)</span>
+    <span id="fc-model-tag" style="font-size:10px;color:#64748b;">50/50 LGBM+LSTM</span>
+  </div>
+
+  <div style="max-height:220px;overflow-y:auto;border:1px solid #1e293b;border-radius:8px;">
+    <table style="width:100%;border-collapse:collapse;text-align:left;font-size:11px;">
+      <thead style="position:sticky;top:0;background:#0f172a;color:#94a3b8;">
+        <tr>
+          <th style="padding:5px 7px;">City</th>
+          <th style="padding:5px 6px;">T_mean</th>
+          <th style="padding:5px 6px;">T_max</th>
+          <th style="padding:5px 6px;">Units</th>
+        </tr>
+      </thead>
+      <tbody id="fc-all-cities-tbody"></tbody>
+    </table>
+  </div>
+  <button id="fc-export-btn" type="button" style="margin-top:8px;width:100%;background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:600;cursor:pointer;">Export authoritative run (JSON)</button>
+  </div>
+</div>
+
+<!-- RIGHT PANEL: 3D SIMULATION & RL POLICY CONTROLS -->
+<div id="gym-live-hud" style="position:fixed;top:54px;right:14px;z-index:9999;width:320px;background:rgba(10,15,28,0.94);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.45);border-radius:14px;padding:12px 14px;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <div style="font-weight:700;color:#34d399;letter-spacing:0.03em;font-size:11px;text-transform:uppercase;">3D Policy & Safety Controls</div>
+    <span id="gym-status-pill" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;">ACTIVE</span>
+  </div>
+
+  <div style="margin-bottom:7px;">
+    <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Trained PPO Policy (10 Loaded)</label>
+    <select id="gym-policy" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+      <option value="ppo_heat_monitoring" >ppo_heat_monitoring</option>
+<option value="ppo_heat_monitoring_fairness_aware" selected>ppo_heat_monitoring_fairness_aware</option>
+<option value="ppo_heat_monitoring_seed_123" >ppo_heat_monitoring_seed_123</option>
+<option value="ppo_heat_monitoring_seed_123_aligned_v2" >ppo_heat_monitoring_seed_123_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_21" >ppo_heat_monitoring_seed_21</option>
+<option value="ppo_heat_monitoring_seed_21_aligned_v2" >ppo_heat_monitoring_seed_21_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_7" >ppo_heat_monitoring_seed_7</option>
+<option value="ppo_heat_monitoring_seed_7_aligned_v2" >ppo_heat_monitoring_seed_7_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_84" >ppo_heat_monitoring_seed_84</option>
+<option value="ppo_heat_monitoring_seed_84_aligned_v2" >ppo_heat_monitoring_seed_84_aligned_v2</option>
+    </select>
+  </div>
+
+  <div style="margin-bottom:7px;">
+    <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Compare vs Policy (optional, same forecasts)</label>
+    <select id="gym-compare" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+      <option value="">No comparison</option>
+<option value="ppo_heat_monitoring">ppo_heat_monitoring</option>
+<option value="ppo_heat_monitoring_fairness_aware">ppo_heat_monitoring_fairness_aware</option>
+<option value="ppo_heat_monitoring_seed_123">ppo_heat_monitoring_seed_123</option>
+<option value="ppo_heat_monitoring_seed_123_aligned_v2">ppo_heat_monitoring_seed_123_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_21">ppo_heat_monitoring_seed_21</option>
+<option value="ppo_heat_monitoring_seed_21_aligned_v2">ppo_heat_monitoring_seed_21_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_7">ppo_heat_monitoring_seed_7</option>
+<option value="ppo_heat_monitoring_seed_7_aligned_v2">ppo_heat_monitoring_seed_7_aligned_v2</option>
+<option value="ppo_heat_monitoring_seed_84">ppo_heat_monitoring_seed_84</option>
+<option value="ppo_heat_monitoring_seed_84_aligned_v2">ppo_heat_monitoring_seed_84_aligned_v2</option>
+    </select>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+    <div>
+      <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Forecast Mode</label>
+      <select id="gym-fc" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+        <option value="live_tomorrow" selected>Live Tomorrow (Causal)</option>
+        <option value="live_multiday">Live 7-Day (h1 Ensemble + h2-7 Direct LGBM)</option>
+        <option value="ensemble">50/50 LGBM+LSTM (Test)</option>
+        <option value="lightgbm">LightGBM Corrected</option>
+        <option value="lstm">PyTorch LSTM (Refit)</option>
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">JEV Safety Shield</label>
+      <select id="gym-jev" style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 6px;font-size:11px;">
+        <option value="true" selected>JEV Enforced</option>
+        <option value="false">Off (Unshielded)</option>
+      </select>
+    </div>
+  </div>
+
+  <div style="margin-bottom:7px;">
+    <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+      <span style="color:#94a3b8;">Daily Unit Budget (B)</span>
+      <strong id="gym-budget-val" style="color:#38bdf8;">7 units/day</strong>
+    </div>
+    <input id="gym-budget" type="range" min="3" max="14" step="1" value="7" style="width:100%;accent-color:#38bdf8;cursor:pointer;" />
+    <div style="font-size:10px;color:#64748b;margin-top:2px;">7 = trained Paper-1 benchmark budget. Other values are sensitivity runs (policy not retrained; JEV still enforced).</div>
+  </div>
+
+  <div style="margin-bottom:9px;">
+    <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+      <span style="color:#94a3b8;">Heatwave Anomaly Shock</span>
+      <strong id="gym-shock-val" style="color:#fb923c;">+0.0 °C</strong>
+    </div>
+    <input id="gym-shock" type="range" min="0" max="4" step="0.5" value="0" style="width:100%;accent-color:#fb923c;cursor:pointer;" />
+  </div>
+
+  <div style="background:rgba(15,23,42,0.9);border:1px solid #1e293b;border-radius:8px;padding:7px 9px;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:11px;">
+    <div><span style="color:#64748b;">Reward R:</span> <strong id="m-reward" style="color:#34d399;">--</strong></div>
+    <div><span style="color:#64748b;">Daily Gini:</span> <strong id="m-gini">--</strong></div>
+    <div><span style="color:#64748b;">JEV Overrides:</span> <strong id="m-int" style="color:#fbbf24;">--</strong></div>
+    <div><span style="color:#64748b;">City Units:</span> <strong id="m-range">--</strong></div>
+  </div>
+  <div id="cmp-line" style="margin-top:6px;font-size:11px;color:#94a3b8;">No policy comparison run.</div>
+</div>
+
+<script>
+(function() {
+  function hideCsvPrompts() {
+    document.querySelectorAll("button, label, div, span").forEach(el => {
+      if (el.children.length === 0 && /upload.*csv|drop.*csv/i.test(el.textContent || "")) {
+        const box = el.closest("button, label") || el;
+        box.style.display = "none";
+      }
+    });
+  }
+
+  const elPolicy   = document.getElementById("gym-policy");
+  const elFc       = document.getElementById("gym-fc");
+  const elJev      = document.getElementById("gym-jev");
+  const elBudget   = document.getElementById("gym-budget");
+  const elShock    = document.getElementById("gym-shock");
+  const lblB       = document.getElementById("gym-budget-val");
+  const lblS       = document.getElementById("gym-shock-val");
+  const pill       = document.getElementById("gym-status-pill");
+  const elCitySel  = document.getElementById("fc-city-select");
+  const elRefresh  = document.getElementById("fc-refresh-btn");
+  const elCompare  = document.getElementById("gym-compare");
+  const elExport   = document.getElementById("fc-export-btn");
+  const elCollapse = document.getElementById("fc-collapse-btn");
+  const fcBody     = document.getElementById("fc-panel-body");
+
+  function setForecastCollapsed(collapsed) {
+    if (!fcBody || !elCollapse) return;
+    fcBody.style.display = collapsed ? "none" : "";
+    elCollapse.innerHTML = collapsed ? "&#9656;" : "&#9662;";
+    elCollapse.title = collapsed ? "Show forecast panel" : "Hide forecast panel";
+    try { localStorage.setItem("nuhi_fc_collapsed", collapsed ? "1" : "0"); } catch (e) {}
+  }
+  if (elCollapse) elCollapse.addEventListener("click", () => setForecastCollapsed(fcBody.style.display !== "none"));
+
+  let latestCities = [];
+  let latestPayload = null;
+  let selectedCity = "lagos";
+
+  function renderSelectedCityCard() {
+    if (!latestCities.length) return;
+    const item = latestCities.find(c => c.city_key === selectedCity) || latestCities[0];
+    selectedCity = item.city_key;
+    if (elCitySel.value !== selectedCity) elCitySel.value = selectedCity;
+
+    document.getElementById("hero-tmean").textContent = `${item.predicted_mean.toFixed(2)}°C`;
+    document.getElementById("hero-tmax").textContent  = `${item.predicted_max.toFixed(2)}°C`;
+    document.getElementById("hero-units").textContent = `${item.allocated_units} unit${item.allocated_units === 1 ? "" : "s"}`;
+    document.getElementById("hero-risk").textContent  = `${item.threshold_p90_c.toFixed(1)}°C | ${item.risk_tier}`;
+    const rangeEl = document.getElementById("hero-range");
+    if (rangeEl) {
+      rangeEl.textContent = (item.pred_max_lo80 !== null && item.pred_max_lo80 !== undefined)
+        ? `80% interval: Tmax ${item.pred_max_lo80.toFixed(1)}-${item.pred_max_hi80.toFixed(1)}°C · Tmean ${item.pred_mean_lo80.toFixed(1)}-${item.pred_mean_hi80.toFixed(1)}°C`
+        : "80% interval: n/a at this horizon";
+    }
+    const whyEl = document.getElementById("hero-why");
+    if (whyEl) {
+      let why = item.explanation || "";
+      if (item.models_disagree_high) why += ` Ensemble models disagree (spread ${item.ensemble_spread_max_c}°C).`;
+      whyEl.textContent = why;
+    }
+
+    const tbody = document.getElementById("fc-all-cities-tbody");
+    tbody.innerHTML = latestCities.map(c => {
+      const active = c.city_key === selectedCity;
+      return `<tr data-city="${c.city_key}" style="cursor:pointer;border-bottom:1px solid #1e293b;background:${active ? "rgba(56,189,248,0.18)" : "transparent"};">
+        <td style="padding:5px 7px;font-weight:${active ? "700" : "500"};color:${active ? "#38bdf8" : "#e2e8f0"};">${c.city_name}</td>
+        <td style="padding:5px 6px;">${c.predicted_mean.toFixed(1)}°C</td>
+        <td style="padding:5px 6px;color:#fb923c;font-weight:600;">${c.predicted_max.toFixed(1)}°C</td>
+        <td style="padding:5px 6px;color:#34d399;font-weight:700;">${c.allocated_units}</td>
+      </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("tr").forEach(tr => {
+      tr.addEventListener("click", () => {
+        selectedCity = tr.getAttribute("data-city");
+        renderSelectedCityCard();
+      });
+    });
+    if (window.NUHI3D && window.NUHI3D.selectCityByKey) {
+      window.NUHI3D.selectCityByKey(selectedCity);
+    }
+  }
+
+  async function runLiveStep(forceRefresh = false) {
+    pill.textContent = "RUNNING MODEL...";
+    pill.style.color = "#fbbf24";
+    const payload = {
+      policy: elPolicy.value,
+      forecast_source: elFc.value,
+      budget: parseInt(elBudget.value, 10),
+      heat_shock_c: parseFloat(elShock.value),
+      jev_shield: elJev.value === "true",
+      force_refresh: Boolean(forceRefresh),
+      compare_policy: elCompare && elCompare.value ? elCompare.value : null
+    };
+    try {
+      const q = new URLSearchParams({ policy: payload.policy, source: payload.forecast_source, budget: String(payload.budget), shock: String(payload.heat_shock_c), jev: String(payload.jev_shield), compare: payload.compare_policy || "" });
+      history.replaceState(null, "", `#${q.toString()}`);
+    } catch (e) {}
+    lblB.textContent = `${payload.budget} units/day`;
+    lblS.textContent = `+${payload.heat_shock_c.toFixed(1)} °C`;
+
+    try {
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data && data.detail) || `API ${res.status}`);
+      latestPayload = data;
+      const m = data.metrics || {};
+      document.getElementById("m-reward").textContent = typeof m.mean_r_base === "number" ? m.mean_r_base.toFixed(4) : "--";
+      document.getElementById("m-gini").textContent   = typeof m.mean_gini === "number" ? m.mean_gini.toFixed(4) : "--";
+      document.getElementById("m-int").textContent    = typeof m.intervention_rate === "number" ? `${m.intervention_rate.toFixed(1)}%` : "--";
+      document.getElementById("m-range").textContent  = (m.min_city_units !== undefined && m.max_city_units !== undefined) ? `${m.min_city_units}-${m.max_city_units}` : "--";
+
+      if (data.cities && data.cities.length) {
+        latestCities = data.cities;
+        if (!elCitySel.options.length) {
+          elCitySel.innerHTML = latestCities.map(c =>
+            `<option value="${c.city_key}" ${c.city_key === selectedCity ? "selected" : ""}>${c.city_name} (${c.region})</option>`
+          ).join("");
+        }
+        document.getElementById("fc-date-sub").textContent = `${data.mode || ""} | Target: ${data.target_date} | Obs Cutoff: ${data.observed_cutoff_date}${data.live_stale ? " | STALE CACHE" : ""}`;
+        document.getElementById("fc-model-tag").textContent = data.model_tag || "50/50 LGBM+LSTM";
+        const badge = document.getElementById("fc-jev-badge");
+        badge.textContent = `JEV: ${data.jev_verdict || "PASS"}`;
+        badge.style.color = data.jev_verdict === "PASS" ? "#6ee7b7" : "#fca5a5";
+        renderSelectedCityCard();
+      }
+
+      // Authoritative 3D sync: the API state (days/cities) drives the
+      // WebGL scene directly via the sim.html bridge - no CSV round-trip.
+      const applyTo3D = (d) => window.NUHI3D && typeof window.NUHI3D.applyAuthoritativeState === "function"
+        ? window.NUHI3D.applyAuthoritativeState(d) : false;
+      if (!applyTo3D(data)) {
+        setTimeout(() => { applyTo3D(data); }, 1200);
+      }
+      const cmpEl = document.getElementById("cmp-line");
+      if (cmpEl) {
+        if (data.comparison) {
+          const cm = data.comparison.metrics || {};
+          let diffCities = 0;
+          const a1 = data.final_verified_allocated_units || [];
+          const a2 = data.comparison.final_verified_allocated_units || [];
+          for (let i = 0; i < Math.min(a1.length, a2.length); i++) if (a1[i] !== a2[i]) diffCities++;
+          cmpEl.textContent = `vs ${data.comparison.policy}: ΔR ${(cm.mean_r_base - m.mean_r_base).toFixed(4)} · ΔGini ${(cm.mean_gini - m.mean_gini).toFixed(4)} · allocations differ in ${diffCities} cities`;
+        } else {
+          cmpEl.textContent = "No policy comparison run.";
+        }
+      }
+      pill.textContent = data.live_stale ? "STALE CACHE SYNCED" : (data.mode === "LIVE FORECAST" ? "LIVE MODEL SYNCED" : (data.mode === "LIVE MULTIDAY FORECAST" ? "MULTIDAY SYNCED" : "REPLAY SYNCED"));
+      pill.style.color = "#6ee7b7";
+    } catch (err) {
+      pill.textContent = "ERROR";
+      pill.style.color = "#fca5a5";
+      document.getElementById("fc-date-sub").textContent = `Sync failed: ${err.message}`;
+      const badge = document.getElementById("fc-jev-badge");
+      badge.textContent = "JEV: ERROR";
+      badge.style.color = "#fca5a5";
+      console.error(err);
+    }
+  }
+
+  elCitySel.addEventListener("change", () => {
+    selectedCity = elCitySel.value;
+    renderSelectedCityCard();
+  });
+  elRefresh.addEventListener("click", () => runLiveStep(true));
+  [elPolicy, elFc, elJev, elBudget, elShock, elCompare].forEach(el => { if (el) el.addEventListener("change", () => runLiveStep(false)); });
+  elBudget.addEventListener("input", () => { lblB.textContent = `${elBudget.value} units/day`; });
+  elShock.addEventListener("input", () => { lblS.textContent = `+${parseFloat(elShock.value).toFixed(1)} °C`; });
+  if (elExport) elExport.addEventListener("click", () => {
+    if (!latestPayload) return;
+    const blob = new Blob([JSON.stringify(latestPayload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `nuhi_run_${latestPayload.target_date || "latest"}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  function applyHashScenario() {
+    try {
+      const q = new URLSearchParams(location.hash.replace(/^#/, ""));
+      const setSel = (el, val) => { if (el && val && [...el.options].some(o => o.value === val)) el.value = val; };
+      setSel(elPolicy, q.get("policy"));
+      setSel(elFc, q.get("source"));
+      setSel(elJev, q.get("jev"));
+      setSel(elCompare, q.get("compare"));
+      if (q.get("budget")) { elBudget.value = q.get("budget"); lblB.textContent = `${elBudget.value} units/day`; }
+      if (q.get("shock")) { elShock.value = q.get("shock"); lblS.textContent = `+${parseFloat(elShock.value).toFixed(1)} °C`; }
+    } catch (e) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    hideCsvPrompts();
+    try { if (localStorage.getItem("nuhi_fc_collapsed") === "1") setForecastCollapsed(true); } catch (e) {}
+    applyHashScenario();
+    setTimeout(() => runLiveStep(false), 200);
+  });
+})();
+</script>
 </body>
+
 </html>
