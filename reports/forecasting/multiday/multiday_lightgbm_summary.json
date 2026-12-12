@@ -1,0 +1,208 @@
+{
+  "experiment": "NUHI direct multi-horizon LightGBM (h>=2)",
+  "features": [
+    "city_key",
+    "latitude",
+    "longitude",
+    "temperature_2m_mean",
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "relative_humidity_2m_mean",
+    "relative_humidity_2m_max",
+    "dew_point_2m_mean",
+    "precipitation_sum",
+    "pressure_msl_mean",
+    "cloud_cover_mean",
+    "wind_speed_10m_mean",
+    "wind_speed_10m_max",
+    "shortwave_radiation_mean",
+    "wind_direction_10m_circular_mean",
+    "shortwave_radiation_daily_mj_m2",
+    "year",
+    "month",
+    "day_of_year",
+    "day_of_week",
+    "is_weekend",
+    "month_sin",
+    "month_cos",
+    "day_of_year_sin",
+    "day_of_year_cos",
+    "temperature_2m_mean_lag_1d",
+    "temperature_2m_mean_lag_2d",
+    "temperature_2m_mean_lag_3d",
+    "temperature_2m_mean_lag_7d",
+    "temperature_2m_mean_lag_14d",
+    "temperature_2m_mean_lag_30d",
+    "temperature_2m_max_lag_1d",
+    "temperature_2m_max_lag_2d",
+    "temperature_2m_max_lag_3d",
+    "temperature_2m_max_lag_7d",
+    "temperature_2m_max_lag_14d",
+    "temperature_2m_max_lag_30d",
+    "relative_humidity_2m_mean_lag_1d",
+    "relative_humidity_2m_mean_lag_2d",
+    "relative_humidity_2m_mean_lag_3d",
+    "relative_humidity_2m_mean_lag_7d",
+    "relative_humidity_2m_mean_lag_14d",
+    "relative_humidity_2m_mean_lag_30d",
+    "precipitation_sum_lag_1d",
+    "precipitation_sum_lag_2d",
+    "precipitation_sum_lag_3d",
+    "precipitation_sum_lag_7d",
+    "precipitation_sum_lag_14d",
+    "precipitation_sum_lag_30d",
+    "wind_speed_10m_mean_lag_1d",
+    "wind_speed_10m_mean_lag_2d",
+    "wind_speed_10m_mean_lag_3d",
+    "wind_speed_10m_mean_lag_7d",
+    "wind_speed_10m_mean_lag_14d",
+    "wind_speed_10m_mean_lag_30d",
+    "shortwave_radiation_mean_lag_1d",
+    "shortwave_radiation_mean_lag_2d",
+    "shortwave_radiation_mean_lag_3d",
+    "shortwave_radiation_mean_lag_7d",
+    "shortwave_radiation_mean_lag_14d",
+    "shortwave_radiation_mean_lag_30d",
+    "temperature_2m_mean_rolling_7d_mean",
+    "temperature_2m_mean_rolling_14d_mean",
+    "temperature_2m_mean_rolling_30d_mean",
+    "temperature_2m_max_rolling_7d_mean",
+    "temperature_2m_max_rolling_14d_mean",
+    "temperature_2m_max_rolling_30d_mean",
+    "relative_humidity_2m_mean_rolling_7d_mean",
+    "relative_humidity_2m_mean_rolling_14d_mean",
+    "relative_humidity_2m_mean_rolling_30d_mean",
+    "precipitation_sum_rolling_7d_mean",
+    "precipitation_sum_rolling_14d_mean",
+    "precipitation_sum_rolling_30d_mean",
+    "oni_c",
+    "oni_year",
+    "oni_age_days",
+    "oni_initial_missing",
+    "oni_missing",
+    "target_month",
+    "target_day_of_year",
+    "target_day_of_week",
+    "target_is_weekend",
+    "target_month_sin",
+    "target_month_cos",
+    "target_day_of_year_sin",
+    "target_day_of_year_cos",
+    "oni_available"
+  ],
+  "city_categories": [
+    "abeokuta",
+    "abuja",
+    "benin_city",
+    "enugu",
+    "ibadan",
+    "ile_ife",
+    "jos",
+    "kaduna",
+    "kano",
+    "lagos",
+    "maiduguri",
+    "onitsha",
+    "osogbo",
+    "port_harcourt"
+  ],
+  "horizons": {
+    "2": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h2_mean.txt",
+        "best_iteration": 737,
+        "val_rows": 10220,
+        "val_mae_c": 0.645104834073725,
+        "persistence_val_mae_c": 0.8144512481409002
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h2_max.txt",
+        "best_iteration": 497,
+        "val_rows": 10220,
+        "val_mae_c": 1.0957081404665676,
+        "persistence_val_mae_c": 1.4049119373776908
+      }
+    },
+    "3": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h3_mean.txt",
+        "best_iteration": 334,
+        "val_rows": 10220,
+        "val_mae_c": 0.6919630052708824,
+        "persistence_val_mae_c": 0.8562687629158513
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h3_max.txt",
+        "best_iteration": 292,
+        "val_rows": 10220,
+        "val_mae_c": 1.1395694085936907,
+        "persistence_val_mae_c": 1.4445988258317024
+      }
+    },
+    "4": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h4_mean.txt",
+        "best_iteration": 245,
+        "val_rows": 10220,
+        "val_mae_c": 0.7199590262648469,
+        "persistence_val_mae_c": 0.9114273526418786
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h4_max.txt",
+        "best_iteration": 238,
+        "val_rows": 10220,
+        "val_mae_c": 1.1662978081010156,
+        "persistence_val_mae_c": 1.5101663405088064
+      }
+    },
+    "5": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h5_mean.txt",
+        "best_iteration": 277,
+        "val_rows": 10220,
+        "val_mae_c": 0.7399766873170524,
+        "persistence_val_mae_c": 0.9422370386497064
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h5_max.txt",
+        "best_iteration": 188,
+        "val_rows": 10220,
+        "val_mae_c": 1.1887119768867984,
+        "persistence_val_mae_c": 1.534647749510763
+      }
+    },
+    "6": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h6_mean.txt",
+        "best_iteration": 306,
+        "val_rows": 10220,
+        "val_mae_c": 0.7560888119443414,
+        "persistence_val_mae_c": 0.9852177175146769
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h6_max.txt",
+        "best_iteration": 229,
+        "val_rows": 10220,
+        "val_mae_c": 1.1928272657842318,
+        "persistence_val_mae_c": 1.591986301369863
+      }
+    },
+    "7": {
+      "mean": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h7_mean.txt",
+        "best_iteration": 297,
+        "val_rows": 10220,
+        "val_mae_c": 0.762536383658633,
+        "persistence_val_mae_c": 1.0034642077299414
+      },
+      "max": {
+        "model_file": "reports\\forecasting\\multiday\\models\\lightgbm_h7_max.txt",
+        "best_iteration": 270,
+        "val_rows": 10220,
+        "val_mae_c": 1.2059917299196419,
+        "persistence_val_mae_c": 1.6189921722113505
+      }
+    }
+  },
+  "note": "h=1 remains the 50/50 LightGBM+LSTM ensemble; no multi-horizon LSTM checkpoint is included."
+}

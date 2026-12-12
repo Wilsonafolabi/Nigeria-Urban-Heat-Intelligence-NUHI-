@@ -24,6 +24,7 @@ from fastapi import Query
 
 
 from .live_forecast import router as live_forecast_router
+from .verification_service import bias_summary, get_verification, verify_pipeline_run
 
 app = FastAPI(
     title="Nigeria Urban Heat Intelligence API",
@@ -784,6 +785,37 @@ def database_health():
             "status": "disconnected",
             "database_ready": False,
         }
+
+
+# === NUHI FORECAST VERIFICATION ENDPOINTS ===
+
+@app.post("/api/v1/verification/{pipeline_run_id}")
+def verify_run(pipeline_run_id: int):
+    """Fetch observed ERA5 actuals for a persisted run's target date and store errors."""
+    try:
+        with SessionLocal() as db:
+            return verify_pipeline_run(db, pipeline_run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"Forecast verification failed: {exc}") from exc
+
+
+@app.get("/api/v1/verification/{pipeline_run_id}")
+def get_run_verification(pipeline_run_id: int):
+    try:
+        with SessionLocal() as db:
+            return get_verification(db, pipeline_run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/verification/bias/summary")
+def verification_bias_summary():
+    with SessionLocal() as db:
+        return bias_summary(db)
 
 
 # === NUHI GOVERNED AGENT ENDPOINTS ===

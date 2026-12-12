@@ -31,11 +31,17 @@ from sqlalchemy.orm import (
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = PROJECT_ROOT / ".env"
 
-if not ENV_FILE.is_file():
+if not ENV_FILE.is_file() and not (os.getenv("NUHI_DATABASE_URL") or os.getenv("DATABASE_URL")):
     raise RuntimeError(f"NUHI environment file not found: {ENV_FILE}")
 
 # Root .env supplies local defaults; process environment values take precedence.
-load_dotenv(ENV_FILE, override=False)
+if ENV_FILE.is_file():
+    load_dotenv(ENV_FILE, override=False)
+
+# NUHI_DATABASE_URL / DATABASE_URL overrides the Postgres default. This is
+# used for local end-to-end validation against a throwaway SQLite file;
+# production deployments keep the .env-driven PostgreSQL configuration.
+_env_database_url = os.getenv("NUHI_DATABASE_URL") or os.getenv("DATABASE_URL")
 
 required_variables = (
     "POSTGRES_DB",
@@ -49,20 +55,23 @@ missing_variables = [
     if not os.getenv(name)
 ]
 
-if missing_variables:
+if not _env_database_url and missing_variables:
     raise RuntimeError(
         "Missing database configuration: "
         + ", ".join(missing_variables)
     )
 
-DATABASE_URL = URL.create(
-    drivername="postgresql+psycopg",
-    username=os.environ["POSTGRES_USER"],
-    password=os.environ["POSTGRES_PASSWORD"],
-    host="127.0.0.1",
-    port=int(os.environ["POSTGRES_PORT"]),
-    database=os.environ["POSTGRES_DB"],
-)
+if _env_database_url:
+    DATABASE_URL = _env_database_url
+else:
+    DATABASE_URL = URL.create(
+        drivername="postgresql+psycopg",
+        username=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        host="127.0.0.1",
+        port=int(os.environ["POSTGRES_PORT"]),
+        database=os.environ["POSTGRES_DB"],
+    )
 
 class Base(DeclarativeBase):
     pass
@@ -196,12 +205,50 @@ class JevEvaluation(Base):
     )
 
 
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=5,
-    max_overflow=10,
-)
+class ForecastVerification(Base):
+    """Post-hoc observed-vs-forecast verification for a persisted pipeline run."""
+
+    __tablename__ = "forecast_verifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pipeline_run_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    city_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    target_date: Mapped[Any] = mapped_column(Date, nullable=False)
+    predicted_mean: Mapped[float] = mapped_column(Float, nullable=False)
+    actual_mean: Mapped[float] = mapped_column(Float, nullable=False)
+    predicted_max: Mapped[float] = mapped_column(Float, nullable=False)
+    actual_max: Mapped[float] = mapped_column(Float, nullable=False)
+    error_mean: Mapped[float] = mapped_column(Float, nullable=False)  # predicted - actual
+    error_max: Mapped[float] = mapped_column(Float, nullable=False)  # predicted - actual
+    lgb_mean: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lgb_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lstm_mean: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lstm_max: Mapped[float | None] = mapped_column(Float, nullable=True)
+    heatwave_prob: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(120), nullable=False, default="open-meteo-archive-era5")
+    verified_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+
+if isinstance(DATABASE_URL, str) and DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(
+        DATABASE_URL,
+        connect_args={"check_same_thread": False},
+    )
+else:
+    engine = create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+    )
 
 SessionLocal = sessionmaker(
     bind=engine,

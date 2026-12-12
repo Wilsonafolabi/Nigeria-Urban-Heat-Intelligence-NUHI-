@@ -1,5 +1,11 @@
 # NUHI Technical Audit — 2026-12-12
 
+> **SUPERSEDED (same day):** this snapshot describes the pre-repair state.
+> The scaler absence, dataset absence, silent fallbacks, and simulator
+> mixing bugs listed below have been fixed and verified — see
+> `NUHI_REPAIR_FINAL_REPORT.md` (current status) and
+> `REPORTS_AUDIT_2026-12-12.md` (artifact-by-artifact audit).
+
 ## Scope and verdict
 
 The repository contains substantial implementation and genuine research artifacts, but the operational pipeline had confirmed integration defects:

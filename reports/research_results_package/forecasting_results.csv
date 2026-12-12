@@ -1,5 +1,6 @@
 target,model,split,MAE,RMSE,R2,bias
 mean_temperature,City-month climatology,validation,0.8856,1.133,0.8152,-0.2129
+mean_temperature,Persistence,validation,0.648079,0.859581,0.893658,-0.000804
 max_temperature,Persistence,validation,1.2445,1.6931,0.7532,-0.0015
 max_temperature,City-month climatology,validation,1.3656,1.7463,0.7374,-0.3468
 mean_temperature,LightGBM with ONI,validation,0.536621,0.70656,0.92815,-0.028317

@@ -372,7 +372,7 @@
             <span class="font-semibold">Daily Budget <span class="font-mono-num opacity-75">(B)</span></span>
             <span id="val-budget" class="font-mono-num font-bold text-cyan-400">7 units</span>
           </div>
-          <input id="slider-budget" type="range" min="4" max="12" step="1" value="7" class="w-full" />
+          <input id="slider-budget" type="range" min="3" max="14" step="1" value="7" class="w-full" />
 
           <div class="pt-1 flex items-center justify-between text-xs">
             <span class="font-semibold">Fairness Weight <span class="font-mono-num opacity-75">(&lambda;)</span></span>
@@ -2141,7 +2141,7 @@
       if (state.isVerifiedCSV) {
         badge.className = "hidden md:flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border border-emerald-500/40 bg-emerald-500/15 text-emerald-400 max-w-xl truncate";
         dot.className = "w-2 h-2 rounded-full bg-emerald-400 shrink-0";
-        txt.textContent = `VERIFIED PROJECT DATA LOADED (CSV: ${state.csvFilename} · ${state.dataset.length} days)`;
+        txt.textContent = `VERIFIED DATA LOADED (${state.csvFilename} · ${state.dataset.length} days)`;
         mob.className = "md:hidden fixed top-12 left-0 right-0 z-30 px-3 py-1 text-[10px] font-semibold text-center bg-emerald-500/15 border-b border-emerald-500/30 text-emerald-400 truncate";
         mob.textContent = `VERIFIED DATA LOADED: ${state.csvFilename} (${state.dataset.length} days)`;
         btnRevert.classList.remove("hidden");
@@ -2504,6 +2504,13 @@
         state.budget = parseInt(e.target.value, 10);
         document.getElementById("val-budget").textContent = `${state.budget} units`;
         recomputeSimulation();
+        // Keep the authoritative HUD/API budget in sync: moving this slider
+        // must re-run the API simulation, not only the internal heuristics.
+        const hudBudget = document.getElementById("gym-budget");
+        if (hudBudget) {
+          hudBudget.value = String(state.budget);
+          hudBudget.dispatchEvent(new Event("change", { bubbles: true }));
+        }
       });
 
       document.getElementById("slider-lambda").addEventListener("input", e => {
@@ -2632,6 +2639,78 @@
       });
     }
 
+    // ---------- 13b. AUTHORITATIVE API STATE BRIDGE ----------
+    // The FastAPI /api/simulate response is the single source of truth for
+    // the 3D scene when served via /sim. The HUD script calls
+    // window.NUHI3D.applyAuthoritativeState(payload) with payload.days[]
+    // ({date, predicted_max_by_city, predicted_mean_by_city,
+    // allocated_units_by_city}); no CSV round-trip is involved.
+    const API_CITY_KEY_TO_ID = {
+      maiduguri: 0, kano: 1, kaduna: 2, jos: 3, abuja: 4, enugu: 5, onitsha: 6,
+      benin_city: 7, port_harcourt: 8, osogbo: 9, ile_ife: 10, ibadan: 11,
+      abeokuta: 12, lagos: 13
+    };
+
+    function apiCityId(cityKeyOrName) {
+      const k = String(cityKeyOrName || "").toLowerCase().trim();
+      if (Object.prototype.hasOwnProperty.call(API_CITY_KEY_TO_ID, k)) return API_CITY_KEY_TO_ID[k];
+      return normalizeCityName(k);
+    }
+
+    window.NUHI3D = {
+      _lastPayload: null,
+      applyAuthoritativeState(payload) {
+        if (!payload || !Array.isArray(payload.days) || !payload.days.length) return false;
+        window.NUHI3D._lastPayload = payload;
+        const days = payload.days.map((d, idx) => {
+          const temps = NUHI_CITIES.map(c => c.baseTmax);
+          const allocs = new Array(NUHI_CITIES.length).fill(0);
+          const tmaxMap = d.predicted_max_by_city || {};
+          const allocMap = d.allocated_units_by_city || {};
+          for (const [k, v] of Object.entries(tmaxMap)) {
+            const id = apiCityId(k);
+            const val = Number(v);
+            if (id >= 0 && Number.isFinite(val)) temps[id] = Number(val.toFixed(2));
+          }
+          for (const [k, v] of Object.entries(allocMap)) {
+            const id = apiCityId(k);
+            const val = Number(v);
+            if (id >= 0 && Number.isFinite(val)) allocs[id] = Math.max(0, Math.round(val));
+          }
+          return {
+            dayIndex: idx,
+            date: String(d.date),
+            season: formatSeason(String(d.date), idx),
+            temps: temps,
+            csvAllocations: allocs
+          };
+        });
+        state.isVerifiedCSV = true;
+        state.csvFilename = payload.source_label || payload.model_tag || "NUHI API authoritative state";
+        state.hasCsvPolicy = true;
+        state.dataset = days;
+        state.currentDay = days.length - 1;
+        state.policy = "csv_policy";
+        if (payload.budget) {
+          state.budget = payload.budget;
+          const budgetSlider = document.getElementById("slider-budget");
+          if (budgetSlider) budgetSlider.value = String(payload.budget);
+          const budgetLabel = document.getElementById("val-budget");
+          if (budgetLabel) budgetLabel.textContent = `${payload.budget} units`;
+        }
+        updateProvenanceUI();
+        // refreshPolicyBtns is scoped inside wireControls(); guard it so a
+        // missing helper can never abort the authoritative state sync.
+        if (typeof refreshPolicyBtns === "function") refreshPolicyBtns();
+        recomputeSimulation();
+        return true;
+      },
+      selectCityByKey(cityKey) {
+        const id = apiCityId(cityKey);
+        if (id >= 0) selectCity(id);
+      }
+    };
+
     // ---------- 14. BOOTSTRAP ON WINDOW LOAD ----------
     window.onload = function () {
       state.dataset = generateSyntheticDataset(state.ensoMode);
@@ -2641,6 +2720,11 @@
       const ok = initThreeScene();
       if (ok) {
         recomputeSimulation();
+        // If the HUD already fetched authoritative API state before the
+        // scene finished loading, re-apply it over the synthetic demo.
+        if (window.NUHI3D && window.NUHI3D._lastPayload) {
+          window.NUHI3D.applyAuthoritativeState(window.NUHI3D._lastPayload);
+        }
         requestAnimationFrame(animate);
       }
     };
