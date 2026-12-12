@@ -31,3 +31,4 @@ reports/rl/models/ppo_heat_monitoring_seed_*
 compose.yaml
 Dockerfile
 .dockerignore
+sim.html

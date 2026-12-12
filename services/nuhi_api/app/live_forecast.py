@@ -930,8 +930,9 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
       <div id="fc-date-sub" style="font-size:10px;color:#94a3b8;">Loading causal Open-Meteo data...</div>
     </div>
     <span id="fc-jev-badge" style="background:rgba(16,185,129,0.2);color:#6ee7b7;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:700;">JEV: PASS</span>
+    <button id="fc-collapse-btn" type="button" title="Hide forecast panel" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;width:28px;height:28px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">&#9662;</button>
   </div>
-
+  <div id="fc-panel-body">
   <div style="display:flex;gap:6px;margin-bottom:10px;">
     <select id="fc-city-select" style="flex:1;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:7px;padding:5px 8px;font-size:12px;font-weight:600;"></select>
     <button id="fc-refresh-btn" type="button" title="Re-fetch live causal observations" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600;cursor:pointer;">Live</button>
@@ -978,6 +979,7 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
     </table>
   </div>
   <button id="fc-export-btn" type="button" style="margin-top:8px;width:100%;background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:600;cursor:pointer;">Export authoritative run (JSON)</button>
+  </div>
 </div>
 
 <!-- RIGHT PANEL: 3D SIMULATION & RL POLICY CONTROLS -->
@@ -1070,6 +1072,17 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
   const elRefresh  = document.getElementById("fc-refresh-btn");
   const elCompare  = document.getElementById("gym-compare");
   const elExport   = document.getElementById("fc-export-btn");
+  const elCollapse = document.getElementById("fc-collapse-btn");
+  const fcBody     = document.getElementById("fc-panel-body");
+
+  function setForecastCollapsed(collapsed) {{
+    if (!fcBody || !elCollapse) return;
+    fcBody.style.display = collapsed ? "none" : "";
+    elCollapse.innerHTML = collapsed ? "&#9656;" : "&#9662;";
+    elCollapse.title = collapsed ? "Show forecast panel" : "Hide forecast panel";
+    try {{ localStorage.setItem("nuhi_fc_collapsed", collapsed ? "1" : "0"); }} catch (e) {{}}
+  }}
+  if (elCollapse) elCollapse.addEventListener("click", () => setForecastCollapsed(fcBody.style.display !== "none"));
 
   let latestCities = [];
   let latestPayload = null;
@@ -1235,6 +1248,7 @@ def serve_3d_webgl_simulator() -> HTMLResponse:
 
   window.addEventListener("DOMContentLoaded", () => {{
     hideCsvPrompts();
+    try {{ if (localStorage.getItem("nuhi_fc_collapsed") === "1") setForecastCollapsed(true); }} catch (e) {{}}
     applyHashScenario();
     setTimeout(() => runLiveStep(false), 200);
   }});
